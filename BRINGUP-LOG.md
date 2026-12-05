@@ -1456,3 +1456,31 @@ defect. WATCH ITEM at the next clean flash (erase userdata): check
 messaging works out of the box; if the guard's "removing 0-byte" journal
 line appears, the race still exists upstream — reopen only if the guard
 fails to heal it.
+
+### Wireless display (Miracast) — exploration: discovery WORKS, group formation stalls
+
+aethercast 0.4 + aethercast-tools (ubports 24.04 repo) extracted onto the
+rootfs (all deps already in the image; deb-extraction misses the
+dbus-org.aethercast.service alias — created manually, plus
+graphical.target.wants enablement needed for permanence).
+
+Validated on-device:
+- Manager enables via org.aethercast.Manager Enabled=true (the ctl "scan"
+  NotReady error simply means the manager is DISABLED; there is no
+  settings UI page in this image, drive via busctl/aethercastctl)
+- Capabilities become "source"; P2P scan discovers a real sink:
+  "[TV] Samsung 7 Series (55)" (66:1C:AE:50:93:D5)
+- Device.Connect reaches State="configuration" (P2P group formation +
+  WFD negotiation starts) but stalls there; NM p2p-dev stays
+  disconnected.
+
+Suspected next leads: bcmdhd P2P group-formation specifics; aethercast
+sends a driver private "miracast mode" command via
+AETHERCAST_DRIVER_CMD_IFACE (defaults to wlan0) which bcmdhd may reject
+("Failed to enable WiFi driver miracast mode (not supported?)"); WPS/PIN
+prompt on the sink side unconfirmed. Windows PC as sink untested (needs
+"Wireless Display" optional feature + Projecting to this PC).
+
+Operational notes: aethercast.service idle-exits (SIGTERM on idle timer)
+and dbus-activates on demand; phone suspend during tests kills SSH/scans
+— keep the screen on while testing.
