@@ -8,8 +8,12 @@ After=husky-gnss-bridge.service
 [Service]
 Type=forking
 EnvironmentFile=-/etc/default/gpsd
+# The bridge needs the Android container up before it creates the pty;
+# wait for the symlink AND its target (bounded, ~90 s).
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 90); do [ -e /run/husky-gnss-pty ] && [ -e "$$(readlink /run/husky-gnss-pty)" ] && exit 0; sleep 1; done; echo gpsd: timed out waiting for /run/husky-gnss-pty >&2; exit 1'
 ExecStart=/usr/sbin/gpsd $GPSD_OPTIONS $OPTIONS $DEVICES
-Restart=on-failure
+# gpsd exits 0 on device-open failure, so on-failure would not retry
+Restart=always
 RestartSec=5
 
 [Install]

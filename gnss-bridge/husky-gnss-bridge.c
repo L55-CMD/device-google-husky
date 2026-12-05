@@ -74,8 +74,10 @@ static GBinderLocalObject* g_cb_obj;
 static volatile int g_running = 1;
 static int g_nmea_count = 0;
 static time_t g_start_time = 0;
+static time_t g_last_nmea = 0;
 static int g_synth_enabled = 0; /* becomes 1 if no HAL NMEA within SYNTH_DELAY_S */
 #define SYNTH_DELAY_S 15
+#define NMEA_WATCHDOG_S 30
 
 static void logmsg(const char* fmt, ...)
 {
@@ -221,6 +223,7 @@ static GBinderLocalReply* gnss_cb_handler(
                             buf[--l] = 0;
                         if (l > 0) {
                             g_nmea_count++;
+                            g_last_nmea = time(NULL);
                             static int flog = 0;
                             if (flog < 5) {
                                 flog++;
@@ -491,6 +494,23 @@ static gboolean on_tick(gpointer user_data)
         g_synth_enabled = 1;
         logmsg("no HAL NMEA after %ds; synthesizing from GnssLocation",
             SYNTH_DELAY_S);
+    }
+    /* NMEA watchdog: the HAL sometimes silently drops the NMEA stream
+     * (observed after system suspend); re-kick the session on silence. */
+    if (g_start_time) {
+        static time_t last_rekick = 0;
+        time_t ref = g_last_nmea > g_start_time ? g_last_nmea : g_start_time;
+        if (last_rekick > ref)
+            ref = last_rekick;
+        if (time(NULL) - ref > NMEA_WATCHDOG_S) {
+            last_rekick = time(NULL);
+            logmsg("NMEA silent for %ds; re-kicking GNSS session",
+                NMEA_WATCHDOG_S);
+            gnss_call0(TX_stop, "watchdog stop");
+            gnss_call0(TX_stopNmea, "watchdog stopNmea");
+            gnss_call0(TX_startNmea, "watchdog startNmea");
+            gnss_call0(TX_start, "watchdog start");
+        }
     }
     if (!g_running) {
         g_main_loop_quit((GMainLoop*)user_data);
