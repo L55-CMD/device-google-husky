@@ -14,7 +14,7 @@ This baseline is validated ON-DEVICE (2026-11-20): boots, pKVM/IOMMU
 chain bound, YouTube with audio (defect #6 closed), clean shutdown.
 Details: BRINGUP-LOG.md 2026-11-20.
 
-The historical working device revision `a9d9187556e684352f26f21370c5cf90b259f14d` is preserved by the `known-good-r8-20261110` tag; run-98 is preserved by local tags `known-good-ltonone-run98` (not pushed).
+The historical working device revision `69f0fd356a4a965828297f8804c617238c0c1b0d` is preserved by the `known-good-r8-20261110` tag; run-98 is preserved by local tags `known-good-ltonone-run98` (not pushed).
 
 ## Normal and debug images
 

@@ -6,7 +6,7 @@
 
 | Repository | Revision |
 |---|---|
-| `device-google-husky` | `a9d9187556e684352f26f21370c5cf90b259f14d` before cleanup; cleaned baseline follows in `main` |
+| `device-google-husky` | `69f0fd356a4a965828297f8804c617238c0c1b0d` before cleanup; cleaned baseline follows in `main` |
 | `lineage-kernel-manifest-husky` | `c71fde597bcf06374d26972c70f19c5e7f719d63` |
 | `kernel-patches-husky` | `6d9a42798c9577508ee7dd227bb8976d05cac48e` |
 
@@ -136,7 +136,7 @@ repo.
 ### Defect #6 fix: LANDED (pKVM ramdisk segment) — on-device verify still pending
 
 The queued one-liner modprobe fix evolved into the root-cause fix, committed
-on `test-audio-restore` (`c42b131`..`2028e9d`, CI green): a cpio segment
+on `test-audio-restore` (`ebff35e`..`27e87ea`, CI green): a cpio segment
 appended to the halium boot ramdisk (`scripts/make-pkvm-ramdisk-segment.sh`)
 that ships `exynos-pd` + `pkvm-s2mpu-v9` and their full dependency closure
 (25 modules, flat `/lib/modules` layout, `/system/bin/modprobe -> /bin/kmod`
@@ -180,7 +180,7 @@ ignored" (exit 2, masked by the pipe). Verified by unpacking the flashed
 claim covered the segment CONTENTS, not its survival through the image
 pipeline.
 
-**Fix:** `6b7fc69` — concatenate the RAW cpio streams (halium initrd
+**Fix:** `cceacc0` — concatenate the RAW cpio streams (halium initrd
 decoded + pkvm segment) before re-gzipping, so the build-tools
 recompression round-trips everything. Round-trip validated locally with
 the pinned initrd. Success criteria for the NEXT on-device attempt:
@@ -194,7 +194,7 @@ baseline too; do not use it as the pKVM success/failure signal.
 ### Defect #6 second on-device verify — 2026-11-17 evening: THREE root causes found (2 fixed, 1 needs kernel work)
 
 Verification loop from handover #3 step 2, all against the Nov-17 CI release
-(`6b7fc69`) flashed as boot-images-only onto the baseline super:
+(`cceacc0`) flashed as boot-images-only onto the baseline super:
 
 **Root cause #3 (packaging, NOW FIXED in working tree):** the pkvm segment's
 cpio contained ONLY files and symlinks — `find ... \( -type f -o -type l \)`
@@ -337,7 +337,7 @@ Lomiri quirk matrix / force60 / wqhd queue is MOOT — do not rerun).
 Evidence: husky-verify/tmp/ltonone-full-20261119-105157/. kver
 gc9a0580a0791; hashes: boot 6764e3c5...01eef, init_boot 3476aad7...440dd,
 vendor_kernel_boot da3e1db5...e78f, vendor_boot a3a44eba...872c, dtbo
-3dba3e31...4798c (boot-images.zip 7276a00c, MANIFEST device b808d33).
+3dba3e31...4798c (boot-images.zip 7276a00c, MANIFEST device 2b707cb).
 
 ### 2026-11-18 bootloop root cause (SOLVED — packaging/process, not kernel)
 "Couldn't find data partition" at 8.4s was an INCOMPLETE FLASH: only
@@ -356,8 +356,8 @@ into the dd flash scripts; see also the BRINGUP.md flashing warning.
   tree; fragment inert per Correction).
 - lineage-kernel-manifest-husky: test-audio-restore = a979a7a
   (kernel-patches ref -> refs/heads/test-audio-restore).
-- device-google-husky: test-audio-restore = ca7a9ea (= 67bc584 cherry-pick
-  of b808d33 recovery pin build 603, kept separate; + 1ce89c5/ca7a9ea
+- device-google-husky: test-audio-restore = 79ce08c (= 907d899 cherry-pick
+  of 2b707cb recovery pin build 603, kept separate; + a3ded86/79ce08c
   buildlog-on-failure diagnostics cherry-picked after the first
   integration run 44521196681 failed silently).
 - kernel.zip (manifest repo release, tag test-audio-restore) digest
@@ -374,7 +374,7 @@ into the dd flash scripts; see also the BRINGUP.md flashing warning.
   vendor_boot.img bdecf19d40d0485ba7433eb0bbd9d9336a83f119fbdd288c341f9d330a9bfb18,
   dtbo.img 3dba3e31d69264dc1519d1cad24dc5dda294c96a1d4d9fbe526f9cb379a4798c.
   Offline checks: preflight-boot-images.sh FULL PASS; MANIFEST device
-  ca7a9ea / manifest a979a7a / patches 22c33ed / kernel tag
+  79ce08c / manifest a979a7a / patches 22c33ed / kernel tag
   test-audio-restore; boot-images.zip sha256 OK. Local copies:
   husky-kernels/kernel-test-audio-restore.zip, husky-flash/tar-audio-lto/.
   NOTE: effective kernel config is CONFIG_LTO_CLANG_THIN=y (see
@@ -413,7 +413,7 @@ Do not alter GridUnit/DPR until scanout geometry is correct. Only test refresh-r
 
 ## 2026-11-20 — Integrated baseline on-device; clean-shutdown PASS; new flaky defect #8
 
-**Flash (TESTED):** CI run 44612802506 debug set (device ca7a9ea / manifest
+**Flash (TESTED):** CI run 44612802506 debug set (device 79ce08c / manifest
 a979a7a / patches 22c33ed, kernel kver 6.1.145-android14-11-g799ecb77416a)
 flashed boot-images-only to slot b 2026-11-20 18:22Z; per-image sha256
 verified phone-side; preflight matched-set gate PASSED (flat 25-.ko pkvm
@@ -445,14 +445,14 @@ KNOWN-GOOD, superseding run-98.
 
 **Known-good recording + promotion (2026-11-20):**
 - Coordinated tag `known-good-r8-20261120` pushed on all three repos:
-  device @660bfb3 (this branch), manifest @a979a7a, patches @22c33ed.
+  device @90efa34 (this branch), manifest @a979a7a, patches @22c33ed.
 - kernel-patches-husky: branch `main` created @22c33ed (device CI
   resolves patches by branch name).
 - lineage-kernel-manifest-husky: branch `main` fast-forwarded
   98068de..a979a7a; its kernel CI is rebuilding the identical source to
   publish kernel.zip under release tag `main`.
 - PENDING (mechanical, do after the manifest `main` kernel.zip exists):
-  fast-forward device `main` to this branch's head (old main 107090e is
+  fast-forward device `main` to this branch's head (old main 593d534 is
   an ancestor, FF-verified). Device CI for `main` then resolves: manifest
   release `main` + manifest heads/main + patches heads/main — all in
   place except the release artifact.
@@ -634,7 +634,7 @@ Offline artifact gate (Agent 2, evidence under
   `SHA256SUMS`, and `MANIFEST.txt`; release digests and local downloads
   match.
 - Coordinated revisions match the three branch tips: device
-  `24d9591771141174691acc4f3a341b896e15bc96`, manifest
+  `2589a912e0fa97814c5a9e9d830322e987057c2e`, manifest
   `dd6cdda6096b47ba28a4c9bcdb9816b4d1b94598`, patches
   `22c33ed85ad235fdc2bc09d4ef1a89379f5a207f`.
 - Kernel provenance: boot-embedded Image in both device variants is
@@ -646,7 +646,7 @@ Offline artifact gate (Agent 2, evidence under
   `c63d771f…0f8739` (full records in Agent 2 evidence/report).
 
 Canonical promotion was deliberately limited to the exact green CI
-commit: device `main` fast-forwarded `107090e..24d9591`; manifest `main`
+commit: device `main` fast-forwarded `593d534..2589a91`; manifest `main`
 fast-forwarded `a979a7a..dd6cdda`; patches `main` already equaled
 `22c33ed`. The push to device `main` started CI run 44958836687 on the
 same tree as the verified green commit.
@@ -766,7 +766,7 @@ touched.
 Rollback coordinates:
 
 - Artifact directory: `husky-flash/tar-audio-lto/`
-- Device revision: `ca7a9eabea02ae0d1fe820b29403d85319dbf9e9`
+- Device revision: `79ce08c2c2c435f997bc047b236800d8d71c7718`
 - Manifest revision: `a979a7abfe8800b845d653c6abdd9fadc96a0257`
 - Patches revision: `22c33ed85ad235fdc2bc09d4ef1a89379f5a207f`
 - boot-images.zip sha256:
@@ -929,7 +929,7 @@ The P1-P4 section above overstated four points. Corrected record:
 
 ## 2026-11-22 (evening) — User hardware matrix results + defect updates
 
-User-tested on the current debug build (known-good kernel + `a0bab3e`
+User-tested on the current debug build (known-good kernel + `f0bfff7`
 device tree with sleep hooks):
 
 **WORKS (user-verified):**
@@ -971,16 +971,16 @@ fingerprint.
 - Proximity-in-call works; clock widget (#4) no longer reproduces —
   defect #4 closed (mechanism unknown, same class as defect #1).
 - Suspend track completed: quiesce hook v2 + post-resume auto-heal
-  (Change 2, `ee64390`), deep-suspend race-window method validated
+  (Change 2, `3eb75ba`), deep-suspend race-window method validated
   (clean 3.6-55.3 s deep suspends, zero defect-#12 signatures with
   teardown-first). See the earlier 2026-11-22 sections.
 
 
-## 2026-11-23 — Hook image ee64390 flashed; logind-path validation 11/11 clean; defect #12 workaround validated (combined); defect #16 found (USB gadget reconfigures to ECM on replug)
+## 2026-11-23 — Hook image 3eb75ba flashed; logind-path validation 11/11 clean; defect #12 workaround validated (combined); defect #16 found (USB gadget reconfigures to ECM on replug)
 
 ### Flash (TESTED)
 
-Device CI run `45061652269` (branch `test-audio-restore` @ `ee64390`,
+Device CI run `45061652269` (branch `test-audio-restore` @ `3eb75ba`,
 kernel patches `22c33ed`, manifest `a979a7a`, same kver `g799ecb77416a`
 as known-good — ramdisk/overlay-only delta). Offline
 `verify-integration.sh` PASS (IKCONFIG CLANG_THIN matches run-98
@@ -1012,7 +1012,7 @@ RTC-bounded deep cycles; evidence `husky-verify/quiesce-validation-20261123/`):
   `host_wake_asserted`, no `-19` wedge).
 
 **Verdict: defect #12 workaround (pre-suspend quiesce + post-resume
-auto-heal, shipped `9f8e84c`+`ee64390`) is VALIDATED on the production
+auto-heal, shipped `f3013bf`+`3eb75ba`) is VALIDATED on the production
 logind path.** Combined with 2026-11-22 manual quiesce+deep evidence
 (clean 40.7/52/55.3 s deep suspends, zero signatures), the integrated
 workaround covers the characterized defect-#12 window. Residual gap
@@ -1125,11 +1125,11 @@ image: flash → boot → replug). Residual INFERRED item: usb-moded as the
 original replug-time recomposer.
 
 
-## 2026-11-24 — d4c88d4 flashed; defect #16 CLOSED; BT host-wake root-caused and quiesce validated; defect #12 stays OPEN
+## 2026-11-24 — e8c41c9 flashed; defect #16 CLOSED; BT host-wake root-caused and quiesce validated; defect #12 stays OPEN
 
 ### Flash + defect #16 closure (TESTED)
 
-- Flashed the `d4c88d4` debug set (kver `g799ecb77416a`, slot `_b`) via
+- Flashed the `e8c41c9` debug set (kver `g799ecb77416a`, slot `_b`) via
   the corrected rootfs path: extract `system_a` from the CI super
   (`husky-verify/lp-extract.py`), dd into `/dev/mapper/system_a` live
   (ro rootfs), forced reboot. The earlier "initrd reflashes from
@@ -1143,7 +1143,7 @@ original replug-time recomposer.
   `/userdata/husky-usb-diag*` removed after the pass; the integrated
   `husky-rndis-rescue` alone composes the gadget at boot. **Defect #16
   CLOSED.** Evidence: `husky-verify/idle-suspend-20261124/replug-test-20261124.log`.
-- Packaging fix `f7ead41`: the CI image had shipped the system-sleep
+- Packaging fix `35b8316`: the CI image had shipped the system-sleep
   hooks non-executable (100644; systemd-sleep ignores them). Fixed to
   100755 in git; the earlier 11/11 validation had only worked because of
   a manual 0755 injection.

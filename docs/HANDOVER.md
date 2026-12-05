@@ -75,7 +75,7 @@
 
 > **2026-11-13 addendum #3 (CI rescue + flash + flicker + SSH recovery — READ FIRST):**
 > Full session recap. All CI fixes are pushed on `test-audio-restore`
-> (`c42b131`, `2028e9d`, `bcbed87`); CI is GREEN; release
+> (`ebff35e`, `27e87ea`, `a4bf923`); CI is GREEN; release
 > `latest-test-audio-restore-debug` is built and downloaded.
 > The phone currently runs a **mixed state: baseline super (good
 > screen) + Nov-12 kernel boot images without the pKVM segment**.
@@ -121,7 +121,7 @@
 > - The OLD bring-up private key was DESTROYED with `bootdebug/`.
 >   NEW keypair: host `husky-verify/husky-rndis-key(.pub)` (ed25519,
 >   comment `husky-bringup-20261113`); pubkey baked into repo
->   `docs/phone-first-shell/key.sh` (bcbed87). **Hazard:** stale
+>   `docs/phone-first-shell/key.sh` (a4bf923). **Hazard:** stale
 >   `~/Downloads/key.sh` copies on the phone contain the DEAD old key —
 >   always fetch fresh (cache-buster query) or install from recovery.
 > - **Recovery-adb key install (no phone typing needed):** boot the
@@ -148,7 +148,7 @@
 > ext4-ls.py with offset support, debugfs-shim.py + cpio shim under
 > /tmp/shims), `husky-flash/` (test-audio-restore-debug + r8-baseline-debug
 > releases, verified, plus extracted super.raw for BOTH), `work/audio-restore/`
-> (overlay staging tree recovered from git 19f85ff, 41 files).
+> (overlay staging tree recovered from git 0c847ab, 41 files).
 > NOTE: a PARALLEL tegu session repurposed dirs and flipped local repo
 > checkouts (kernel-patches-husky / lineage-kernel-manifest-husky are on
 > display branches with mixed remotes) — use GitHub API for branch facts.
@@ -184,7 +184,7 @@
 > - `test-display-force60` + `test-display-wqhd`: kernel experiment
 >   branches (kernel-patches `5fec8a3`/`db8e90b`, manifest
 >   `496a30e`/`976be53`) → rolling `*/kernel.zip` when CI finishes.
-> - `test-audio-restore` (device repo `19f85ff` + `ea99c53`): framework
+> - `test-audio-restore` (device repo `0c847ab` + `042e8c5`): framework
 >   audio restore overlay (defect #2) AND the pKVM ramdisk injection
 >   (defect #6 / YouTube reboot fix).
 > **YouTube crash root cause (fully verified):** MFC opens with a NULL
@@ -233,7 +233,7 @@ brief. It complements `BRINGUP-LOG.md` (defect list + fixes) and the README
   three repos):
   | Component | Revision |
   |---|---|
-  | `device-google-husky` | `a9d91875…` pre-cleanup; active branch is `cleanup-r8-baseline` |
+  | `device-google-husky` | `69f0fd35…` pre-cleanup; active branch is `cleanup-r8-baseline` |
   | `lineage-kernel-manifest-husky` | `c71fde597bcf06374d26972c70f19c5e7f719d63` |
   | `kernel-patches-husky` | `6d9a42798c9577508ee7dd227bb8976d05cac48e` |
 - **Active branches:** `cleanup-r8-baseline` in all three repos (kernel

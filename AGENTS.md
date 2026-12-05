@@ -94,11 +94,11 @@ LTO_NONE fragment stays because it is part of the validated source tree.
 ## Current state
 2026-11-24
 
-- PHONE: `test-audio-restore` debug @ `d4c88d4` (kver `g799ecb77416a`,
-  slot `_b`) + live 0755 hook fix (`f7ead41` makes it permanent);
+- PHONE: `test-audio-restore` debug @ `e8c41c9` (kver `g799ecb77416a`,
+  slot `_b`) + live 0755 hook fix (`35b8316` makes it permanent);
   healthy — Wi-Fi ×2, Vodafone gsm, container/NM/repowerd active, BT on.
 - SUSPEND TRACK: defect #12 workaround (quiesce hook + auto-heal,
-  `9f8e84c`+`ee64390`) VALIDATED on the recorded logind paths (11/11 on
+  `f3013bf`+`3eb75ba`) VALIDATED on the recorded logind paths (11/11 on
   2026-11-23, `quiesce-validation-20261123`; automatic repowerd path
   2026-11-24, `idle-suspend-20261124`). The trap is associated with the
   Broadcom firmware/driver resume path but the underlying mechanism
@@ -120,7 +120,7 @@ LTO_NONE fragment stays because it is part of the validated source tree.
   `00-husky-bt-quiesce` (overlay-debug) — pending flash. Sleep is now
   bounded by the environmental wakers (cp2ap/rtc/PMIC, 12–49 s).
 - Defect #16: **CLOSED** (2026-11-24). `husky-rndis-rescue` (overlay-debug,
-  pinned composer, e0/01/03) flashed in the `d4c88d4` image and validated
+  pinned composer, e0/01/03) flashed in the `e8c41c9` image and validated
   by physical replug: descriptors unchanged, Windows adapter re-enumerated
   Up 426 Mbps, RNDIS SSH verified; interim `/userdata/husky-usb-diag*`
   removed after the pass. usb-moded remains the INFERRED original
