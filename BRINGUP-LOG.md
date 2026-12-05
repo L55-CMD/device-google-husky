@@ -1484,3 +1484,30 @@ prompt on the sink side unconfirmed. Windows PC as sink untested (needs
 Operational notes: aethercast.service idle-exits (SIGTERM on idle timer)
 and dbus-activates on demand; phone suspend during tests kills SSH/scans
 — keep the screen on while testing.
+
+### Wireless display — ROOT CAUSE of the connect stall FOUND and patched; fixed build crashes at startup (WIP)
+
+The "configuration" stall was root-caused to an UPSTREAM aethercast bug:
+w11tng/networkmanager.cpp passes GString* (not char*) to g_object_set for
+NM_SETTING_IP_CONFIG_DHCP_HOSTNAME, NM_SETTING_WIFI_P2P_PEER and
+NM_SETTING_CONNECTION_INTERFACE_NAME. NetworkManager 1.46 rejects the
+resulting profile ("ipv4.dhcp-hostname: property is empty",
+connection-add-activate result=fail), so every Miracast connect dies
+during group formation. Fix = three ->str (patch + build notes in
+~/husky-miracast on the bring-up host; SUBMIT UPSTREAM to
+ubports/development/core/aethercast).
+
+Also discovered en route: scan/discover work fine against real sinks
+(neighbour Samsung TV + user's Windows PC "AEGIS" both found by name);
+AEGIS reached State="association" (further than the distant TV) before
+the NM profile rejection killed it.
+
+aethercast was rebuilt from source with zig c++ (patch applied;
+stderr logger replacing boost.log and libwds rebuilt from source —
+both needed because the distro binaries are libstdc++ while zig emits
+libc++; C-only deps NM/mir1client/libmedia/hybris unaffected). Build
+succeeds, deploys, but the fixed binary SEGVs at startup on-device
+(both manual and under systemd) — needs one more debug round
+(backtrace; check /run/aethercast RuntimeDirectory assumptions and
+early-init paths). Stock aethercast restored from
+/home/phablet/aethercast.stock + libwds stock backup alongside.
