@@ -1361,3 +1361,36 @@ is runtime-only until integrated into device-hacks + image build.
 REMAINING for closure: outdoor fix test (mode 2/3 with coordinates), then
 persistence: bridge binary+unit, gpsd deb, device-hacks container fixes,
 overlay drop-in switch to gpsd::Provider, CI wiring.
+
+### Defect #11 (NFC) — root cause confirmed, modern stack BUILT, deploy+tag-test pending
+
+Root cause (confirmed on-device): the image ships nfcd-binder-plugin 1.1.9
+(Dec 2024) which only speaks HIDL android.hardware.nfc@1.0::INfc; husky's
+container exposes only AIDL android.hardware.nfc.INfc/default (verified
+registered). Upstream added AIDL support in July 2025 (JB#63598,
+plugin v1.2.x).
+
+Interim result with ONLY the plugin replaced (v1.2.2, zig-cc cross-build):
+adapter bound the AIDL HAL ("NFC adapter android.hardware.nfc.INfc/default
+(aidl) => nfc0"), Powered/Polling=true, Protocols=MIFARE/ISO-DEP/NFC-DEP —
+but the NCI core (libncicore 1.1.28, Dec 2024) failed CORE_INIT, and RF
+field events arrived as unhandled notifications. Tag activation on this
+NCI-2.x controller needs the 2025/2026 upstream NCI-2.0 work.
+
+Full stack BUILT (~/husky-nfc, build-all.sh; all cross-compiled with zig cc):
+- libncicore 1.2.0 (NCI 2.0 spec handling)
+- libnciplugin 1.2.3 (NCI 2.0 RF_INTF_ACTIVATED extensions, JB#65100)
+- nfcd 1.2.8 daemon incl. dbus_neard/dbus_service/dbus_handlers/settings
+  (gdbus-codegen stubs generated from the in-tree XML)
+- nfcd-binder-plugin 1.2.2 (AIDL) relinked against the new libs
+
+PENDING (phone was asleep): deploy nfcd-bin -> /usr/sbin/nfcd,
+libncicore.so -> libncicore.so.1.1.28, libnciplugin.so ->
+libnciplugin.so.1.2.0, binder.so -> /usr/lib/nfcd/plugins/ (stock files
+backed up in /home/phablet/*.stock), restart nfcd, verify no CORE_INIT
+warning, then tag test (bank card to upper back; watch org.neard signals +
+nfcd -vv log for RF_INTF_ACTIVATED). If tags activate: integrate the four
+binaries into the overlay like the GNSS stack and close #11.
+
+Note: nfcd on UT is used by QtConnectivity (libqt5nfc5, org.neard API) —
+the dbus_neard plugin is the app-facing piece.
