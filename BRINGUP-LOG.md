@@ -1511,3 +1511,38 @@ succeeds, deploys, but the fixed binary SEGVs at startup on-device
 (backtrace; check /run/aethercast RuntimeDirectory assumptions and
 early-init paths). Stock aethercast restored from
 /home/phablet/aethercast.stock + libwds stock backup alongside.
+
+### Auto-brightness — WORKING (2026-12-05); the "backend absent" note was wrong
+
+The 2026-11-22 assessment ("no sensorfw ALS adaptor; repowerd has no
+light-sensor support") turned out to be incorrect — every layer was
+already present and functional:
+
+- Container: android.hardware.sensors.ISensors/default (AIDL multihal,
+  USF subHAL) exposes 42 sensors incl. handle 0x10005 "TMD3719 Ambient
+  Light" (the Pixel 8 Pro ALS).
+- sensorfwd: ubports libsensorfw-qt5 has an AIDL hybris backend
+  (hybrisbackend_binder_aidl.cpp); hidlalsadaptor instantiates Valid=true
+  and AIDL event delivery works (verified with MAGNETIC_FIELD events).
+- repowerd 2025.01: has SensorfwLightSensor + autobrightness dbus API
+  (com.canonical.Unity.Screen userAutobrightnessEnable) compiled in.
+
+The ONLY missing piece: repowerd picks its per-device config as
+/usr/share/repowerd/device-configs/config-<ro.product.device>.xml and
+husky had none, so it fell back to config-default.xml which ships
+config_automatic_brightness_available=false and an empty lux curve —
+hence "Autobrightness not supported - Missing values" (string in the
+binary) and a permanently-idle light sensor.
+
+Fix: overlay ships config-husky.xml (autobrightness available=true,
+9-step lux curve 1..4000+ lux mapped to 15..255 panel values, 0-255
+scale like the other device configs). Enabled at runtime via
+userAutobrightnessEnable(true). VALIDATED on-device: brightness adapted
+live (2698 -> 962 -> 484 sysfs as room/hand lighting changed);
+repowerd logs "SensorfwLightSensor" activity; sensorfwd shows the
+alsadaptor session from repowerd.
+
+Watch items: curve tuning is first-guess (tune to taste); verify the
+lomiri Brightness settings toggle reflects/controls the state; check
+behaviour across suspend (repowerd must re-enable on resume — its state
+persists via com.lomiri.Repowerd.Settings).
