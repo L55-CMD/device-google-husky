@@ -1323,3 +1323,41 @@ Chosen path (gpsd bridge):
 Sources: gitlab.com/ubports/development/core/lomiri-location-service,
 gitlab.com/ubports/development/core/platform-api,
 github.com/droidian/geoclue, github.com/mer-hybris/geoclue-providers-hybris.
+
+### Defect #13 Phase 1 — AIDL→gpsd bridge WORKING on-device; GPS chain alive end-to-end
+
+Full root-cause chain turned out to be THREE stacked defects:
+
+1. (known) stock `gps::Provider` can never work on AIDL-only GNSS — fixed by
+   Phase 0 drop-in.
+2. (NEW) the vendor `gpsd` daemon (Broadcom BCM4776 stack) has been
+   crash-looping every ~5 s since first boot: its `BipChMgr` component
+   requires HIDL `vendor.samsung_slsi.telephony.hardware.radioExternal`,
+   but init disables hwservicemanager because ro.vendor.api_level=34, and
+   even when started manually hwservicemanager refused to run because the
+   Halium framework VINTF manifest lacks `android.hidl.manager`. Fixed at
+   runtime: patch /system/etc/vintf/manifest.xml (container tmpfs overlay),
+   `setprop hwservicemanager.disabled false`, start hwservicemanager, then
+   restart vendor.google.radioext@1.0 → ril-daemon (registers
+   radioExternal@1.0/1.1) → gpsd. gpsd now stable; gnss_service
+   (AIDL IGnss/default) then proxies engine data correctly.
+3. (NEW) nothing on UT could consume AIDL IGnss — written:
+   `gnss-bridge/husky-gnss-bridge.c` (libgbinder, ~470 lines; wire-format
+   notes in gnss-bridge/README.md). Forwards HAL NMEA ($GPGGA/$PGLOR/...)
+   to a pty; gpsd 3.25 (extracted from noble debs) serves it on :2947;
+   lomiri-location-service runs with `--provider gpsd::Provider
+   --gpsd::Provider::host=127.0.0.1 --gpsd::Provider::port=2947`
+   (VALIDATED active; gpsd TPV reports flowing; indoor = mode 1, no fix).
+   Bridge also supports `-i LAT LON` coarse-location injection (validated)
+   and injects CLOCK_BOOTTIME-referenced time at start. SUPL re-enabled in
+   gps.xml now that radioExternal works; lto2.dat predicted-orbits not yet
+   fetched (watch item).
+
+Ops notes: repowerd was stopped during the session for SSH stability and
+restarted afterwards (power button). Dev instances run as systemd units
+`hgb.service`/`gpsd-dev.service` (systemd-run). Everything container-side
+is runtime-only until integrated into device-hacks + image build.
+
+REMAINING for closure: outdoor fix test (mode 2/3 with coordinates), then
+persistence: bridge binary+unit, gpsd deb, device-hacks container fixes,
+overlay drop-in switch to gpsd::Provider, CI wiring.
