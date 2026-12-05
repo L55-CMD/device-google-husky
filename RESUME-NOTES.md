@@ -34,5 +34,7 @@ freeze has been bisected and repeatedly boot-tested.
    (`husky-rndis-rescue`, pinned composer + e0/01/03 codes); validated
    live incl. replug. Remaining: validate on flashed image, then remove
    the ad-hoc `/userdata/husky-usb-diag*` on the phone.
-4. Camera/SMS permission re-test from a clean flash (with the history DB
-   check) when the next clean flash happens.
+4. Camera/SMS permissions: CLOSED 2026-12-05 (user-reported, defect #3).
+   Defect #9 residual: 0-byte history.sqlite guard added to the normal
+   overlay (db-guard.conf drop-in); validate on the next clean flash —
+   messaging app should work out of the box with no manual recovery.

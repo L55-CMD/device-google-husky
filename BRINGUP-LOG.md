@@ -1249,3 +1249,30 @@ indicator's setDisconnectWifi(false) only re-enables autoconnect, while
 its earlier user-requested deactivate blocks NM autoconnect; an explicit
 ActivateConnection (or manual reconnect) is needed. Recorded as an
 upstream lomiri-indicator-network issue; not fixed here.
+
+## 2026-12-05 — Defects #2 + #3 CLOSED (user-reported)
+
+**Defect #2 (bidirectional call audio) — CLOSED.** User confirms call
+audio works both ways; this is the repeat confirmation the 2026-11-22
+candidate closure asked for. Mechanism remains the integrated
+baseline's vendor audio routing.
+
+**Defect #3 (camera/SMS permissions) — CLOSED.** User reports the
+camera and SMS permission behavior is fixed — the
+permission settings now expose usable toggles and both apps work
+(the confinement/trust-store fixes plus later integration work are
+presumed to have resolved it).
+
+### Defect #9 residual — first-boot DB-init guard ADDED (pending on-device validation)
+
+`overlay/system/etc/systemd/user/lomiri-history-daemon.service.d/db-guard.conf`
+(normal overlay, all builds): an ExecStartPre drop-in for the user-scope
+lomiri-history-daemon that removes history.sqlite when it exists as a
+0-byte file. A 0-byte file is never a valid SQLite DB (100-byte minimum
+header) and the daemon provably creates the proper schema when the file
+is absent (2026-11 recovery), so this makes the first-boot
+initialization failure harmless without needing its root cause. Guard
+logic tested host-side (0-byte removed / valid DB kept / absent no-op);
+validate on the next clean flash by checking the messaging app before
+any manual recovery. The underlying first-boot creation failure stays
+OPEN as a root-cause item but is now non-fatal.
