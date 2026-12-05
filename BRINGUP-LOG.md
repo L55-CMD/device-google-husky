@@ -1276,3 +1276,41 @@ logic tested host-side (0-byte removed / valid DB kept / absent no-op);
 validate on the next clean flash by checking the messaging app before
 any manual recovery. The underlying first-boot creation failure stays
 OPEN as a root-cause item but is now non-fatal.
+
+### Defect #13 — root cause CORRECTED, fix path chosen (gpsd bridge)
+
+Offline research (2026-12-05) corrected two points of the 2026-11-22
+root-cause note:
+
+- `config.ini` is a RED HERRING: it is a settings store, not a provider
+  selector. Providers are chosen only on the daemon command line; the
+  stock unit ships `ExecStart=/usr/bin/lomiri-location-serviced --bus
+  system --provider gps::Provider --provider remote::Provider`
+  (verified byte-exact in the d07126c system_a.img).
+- The missing `libubuntu_application_api.so` is the container-side
+  platform-api hybris glue. Even if built into the Halium 16 container,
+  its GNSS backend supports ONLY HIDL android.hardware.gnss@1.0/1.1 —
+  it can never bind husky's AIDL-only IGnss. Stock gps::Provider is a
+  dead end on Android 12+; "package the UAL library" is NOT a viable
+  fix path.
+
+Chosen path (gpsd bridge):
+
+- Phase 0 (DONE, pending flash): `overlay/system/etc/systemd/system/
+  lomiri-location-service.service.d/no-gps-provider.conf` overrides
+  ExecStart to drop gps::Provider (keeps remote::Provider). SEGV gone,
+  daemon runs clean, no location yet.
+- Phase 1: AIDL android.hardware.gnss.IGnss -> gpsd/NMEA bridge daemon
+  (host side, reusing the shipped libgbinder), plus gpsd on the image,
+  plus ExecStart switch to `--provider gpsd::Provider`. The UT 24.04
+  build of lomiri-location-service already ships gpsd::Provider
+  compiled in (links libgps.so.30) — NO daemon rebuild needed.
+  Reference code for the AIDL GNSS client: droidian/geoclue
+  src/gclue-hybris-binder.c (C, AIDL, maintained) and
+  mer-hybris/geoclue-providers-hybris binderlocationbackend_aidl.cpp.
+- Phase 2 (optional, upstream): platform-api AIDL GNSS backend so stock
+  gps::Provider works on Android 12+ for all UT ports.
+
+Sources: gitlab.com/ubports/development/core/lomiri-location-service,
+gitlab.com/ubports/development/core/platform-api,
+github.com/droidian/geoclue, github.com/mer-hybris/geoclue-providers-hybris.
