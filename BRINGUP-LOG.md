@@ -1296,10 +1296,19 @@ root-cause note:
 
 Chosen path (gpsd bridge):
 
-- Phase 0 (DONE, pending flash): `overlay/system/etc/systemd/system/
+- Phase 0 (DONE, VALIDATED on-device 2026-12-05):
+  `overlay/system/etc/systemd/system/
   lomiri-location-service.service.d/no-gps-provider.conf` overrides
-  ExecStart to drop gps::Provider (keeps remote::Provider). SEGV gone,
-  daemon runs clean, no location yet.
+  ExecStart to drop gps::Provider (keeps remote::Provider). Applied
+  live on the phone via the same /etc drop-in path: service went from
+  failed(SEGV) to active(running), journal shows remote::Provider only,
+  com.lomiri.location.Service + trust agent registered on the bus.
+  Discovery: lxc-android-config ships a drop-in routing ExecStart
+  through lomiri-location-serviced-wrapper, whose else-branch execs the
+  same stock provider line and SEGVs identically; the /etc drop-in
+  sorts after it and wins. Journal also confirmed the missing-lib
+  message (`library "libubuntu_application_api.so" not found`) directly
+  precedes the SEGV, and the config.ini parse warning is harmless.
 - Phase 1: AIDL android.hardware.gnss.IGnss -> gpsd/NMEA bridge daemon
   (host side, reusing the shipped libgbinder), plus gpsd on the image,
   plus ExecStart switch to `--provider gpsd::Provider`. The UT 24.04
