@@ -14,27 +14,30 @@ This repository contains an in-progress Ubuntu Touch port for the Pixel 8 Pro (T
 | Graphics/composer | Mali and composer3 initialize; panel handover works; `--enable-num-framebuffers-quirk=true` required for tear-free interaction |
 | Mobile data | Working |
 | System clock/NTP | Working |
-| Wi-Fi | **Partial** — ordinary Wi-Fi working; suspend/resume reproduced a broken data plane on 2026-11-21 (interfaces stay UP/associated but pass no traffic; bcmdhd4398 ENODEV after suspend-path failure, defect #12) |
+| Wi-Fi | Working; suspend/resume data-plane failure (defect #12, bcmdhd4398) covered by validated pre-suspend quiesce + post-resume auto-heal hooks (2026-11-23/24); root cause remains firmware-side |
+| GPS/location | **Pipeline complete, fix test pending** (defect #13, 2026-12-05): AIDL IGnss→gpsd bridge (`gnss-bridge/`) + gpsd + `gpsd::Provider` self-start across reboots; NMEA flowing, indoor no-fix as expected; needs outdoor fix test + image build |
 | SSH access | Working on debug images via bring-up key (RNDIS `10.15.19.82`, also Wi-Fi); normal images are key-only and must not expose rescue mode |
-| Calls | Connects; bidirectional call audio not working (defect #2) |
-| SMS | **Working on the current installation** (2026-11-20: receive + send via messaging app after a 0-byte history DB was removed; that is a recovery workaround, not a durable fix — first-boot DB initialization remains open under defect #9) |
-| MMS | **Partial** — picture-message receive/display tested (2026-11-20; nuntium + Vodafone MMS APN provisioned); MMS send remains untested |
+| Calls | **Working** — bidirectional call audio user-verified 2026-12-05 (defect #2 closed) |
+| SMS | **Working** (user-verified 2026-11-22); first-boot history-DB failure made non-fatal by the db-guard drop-in (defect #9 residual) |
+| MMS | **Working** — receive/display (2026-11-20) and send (2026-11-22) user-verified |
 | Carrier/signal reporting | Working (operator name, MCC/MNC, CellId, LTE registration all report via ofono) |
 | VoLTE | **Not working** (IMS unregistered, `IpMultimediaSystem.Register` fails; likely needs Google IMS/GMS or vendor IMS stack — research item) |
 | SIM PIN unlock | Untested (SIM has no PIN set) |
 | Dual-SIM | Untested (single SIM present; slot2 correctly reports absent) |
-| Airplane mode | **Partial** — system-level radio control works (NM rfkill + ofono Online); Lomiri indicator flight-mode toggle is a no-op (defect #10, urfkilld exposes no wlan/bt killswitches) |
-| Mobile hotspot | **Partial** — AP beacons, dnsmasq, and NAT verified at system level; Lomiri indicator hotspot creation fails ("Hotspot network creation took too long"); client join untested, so not a fully working hotspot |
-| Bluetooth | **Media path working** (2026-11-20: pair, trust, A2DP audio playback, auto-reconnect, and suspend survival PASS with earbuds); BT call audio/mic untested (blocked by defect #2) |
-| NFC | **Not working** — nfcd runs but registers zero adapters; device's NFC HAL is AIDL-only while the ubports nfcd 1.2.1 binder plugin is HIDL-only (defect #11, fix = AIDL-capable plugin build) |
-| Audio playback/microphone | Pulse devices exist; media playback works (YouTube); call routing incomplete (defect #2/#7) |
-| Camera app | Permission/trust-store startup fixed in image; capture untested |
-| UI clock widget | Does not update despite correct system clock |
-| Sensors / vibration | Not validated |
+| Airplane mode | **Working** (defect #10 fixed 2026-11-25: urfkill rfkill-wait drop-in; indicator flight-mode toggle user-verified) |
+| Mobile hotspot | **Working** (2026-11-25: indicator hotspot API brings up wlan1 AP in ~5 s); residual upstream bug: Wi-Fi does not auto-reconnect after hotspot-off (lomiri-indicator-network, not husky-specific) |
+| Bluetooth | **Working** (A2DP pair/trust/playback/auto-reconnect user-verified; BT-on suspend host-wake fixed via bcmbtlinux quiesce hook 2026-11-24); BT call audio untested |
+| NFC | **Fix built, deploy pending** (defect #11, 2026-12-05): root cause = HIDL-only nfcd plugin vs AIDL-only HAL; modern nfcd 1.2.8 + libnci* + AIDL plugin cross-built, adapter binds and polls with interim stack; tag test pending |
+| Audio playback/microphone | Working (media playback, call audio bidirectional 2026-12-05) |
+| Camera app | **Working** — front/back, photo, video, flash, torch user-verified (2026-11-22); permissions fixed (user-verified 2026-12-05, defect #3 closed) |
+| UI clock widget | Working (defect #4 closed 2026-11-22, no longer reproduces) |
+| Sensors / vibration | Proximity-in-call works; auto-brightness backend absent (no sensorfw ALS adaptor, repowerd has no light-sensor support — feature project) |
 | Camera/video acceleration | Working on integrated baseline (defect #6 closed 2026-11-20; MFC bound via samsung_iommu_v9 + pKVM ramdisk segment) |
-| Suspend/resume / shutdown | Clean poweroff passes (2026-11-20); Wi-Fi-after-suspend broken (defect #12); PM_AUTOSLEEP enables the repowerd Libsuspend path but suspend entry is blocked by a bcmdhd4398 driver wakelock (2026-11-21); intermittent cold-boot Lomiri crash-loop remains a separate low-reproduction failure (defect #8; 0/6 on 2026-11-21 controlled cold-offs) |
-| USB-C DisplayPort | Not validated |
-| Recovery/offline charging | Not validated |
+| Suspend/resume / shutdown | Working with quiesce/auto-heal hooks (overnight idle-suspend user-verified 2026-11-22); clean poweroff passes; PM_AUTOSLEEP parked by decision; intermittent cold-boot Lomiri crash-loop remains open (defect #8, 0/6 reproduction) |
+| Offline charging | Working (charging screen when powered off, user-verified 2026-11-22) |
+| Fingerprint | **Not feasible near-term** — no fingerprint HAL service in the Android 16 container and no Lomiri fingerprint-unlock support upstream |
+| Wireless charging | Untested (no Qi charger available) |
+| USB-C DisplayPort | Untested (usbdp_gbinder service ships and runs; needs display hardware) |
 
 The bottom-region scanout artifact is **GONE on the current integrated baseline** (2026-11-19/20, user-verified; mechanism UNKNOWN). The Lomiri flag matrix / force60 / wqhd investigation queue is MOOT — do not rerun unless the artifact regresses.
 
