@@ -27,3 +27,34 @@ done
 # from the middle of screen edges (needed for Ubuntu Touch edge gestures)
 echo 0 > /sys/devices/virtual/goog_touch_interface/gti.0/offload_enabled 2>/dev/null
 echo 0 > /sys/devices/virtual/goog_touch_interface/gti.0/v4l2_enabled 2>/dev/null
+
+# --- GNSS (defect #13) -------------------------------------------------
+# The vendor gpsd daemon (Broadcom BCM4776) crash-loops without the HIDL
+# vendor.samsung_slsi.telephony.hardware.radioExternal service: init
+# disables hwservicemanager at vendor API level 34, and hwservicemanager
+# itself refuses to run because the Halium framework VINTF manifest lacks
+# android.hidl.manager. The container /system is a per-boot tmpfs overlay,
+# so the manifest patch is re-applied here on every container start.
+lxc-attach -n android --clear-env -- /system/bin/sh -c '
+grep -q android.hidl.manager /system/etc/vintf/manifest.xml || \
+    sed -i "s|</manifest>|    <hal format=\"hidl\">\n        <name>android.hidl.manager</name>\n        <transport>hwbinder</transport>\n        <version>1.2</version>\n        <interface>\n            <name>IServiceManager</name>\n            <instance>default</instance>\n        </interface>\n    </hal>\n</manifest>|" /system/etc/vintf/manifest.xml
+setprop hwservicemanager.disabled false
+'
+# init starts hwservicemanager very early, BEFORE the manifest patch: it
+# reads the unpatched manifest, decides "HIDL is not supported" and parks as
+# a zombie ("Waiting on init to shut this process down") without ever
+# setting hwservicemanager.ready — which dozens of vendor services then
+# wait on forever. Restart it so a fresh instance reads the patched
+# manifest and comes up for real.
+lxc-attach -n android --clear-env -- /system/bin/setprop ctl.restart hwservicemanager
+sleep 3
+# Let hwservicemanager settle, then restart the HIDL clients/providers in
+# dependency order so they register/discover via the now-running
+# hwservicemanager: radioext provider, rild (registers radioExternal),
+# then the GNSS vendor daemon itself.
+sleep 2
+lxc-attach -n android --clear-env -- /system/bin/setprop ctl.restart vendor.google.radioext@1.0
+sleep 2
+lxc-attach -n android --clear-env -- /system/bin/setprop ctl.restart ril-daemon
+sleep 3
+lxc-attach -n android --clear-env -- /system/bin/setprop ctl.restart gpsd

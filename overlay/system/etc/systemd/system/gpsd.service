@@ -1,0 +1,16 @@
+[Unit]
+# Stock gpsd.service minus the gpsd.socket requirement (socket activation
+# races the bridge pty); ordered after the bridge that creates the pty.
+Description=GPS (Global Positioning System) Daemon
+Documentation=man:gpsd
+After=husky-gnss-bridge.service
+
+[Service]
+Type=forking
+EnvironmentFile=-/etc/default/gpsd
+ExecStart=/usr/sbin/gpsd $GPSD_OPTIONS $OPTIONS $DEVICES
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

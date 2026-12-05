@@ -1,0 +1,15 @@
+[Unit]
+# husky defect #13: AIDL IGnss -> NMEA bridge feeding gpsd.
+# Needs the Android container (GNSS HAL lives inside); the bridge exits if
+# the HAL is not registered yet, Restart= rides out container startup.
+Description=Husky AIDL GNSS to gpsd bridge
+After=lxc-android-config.service
+Requires=lxc-android-config.service
+
+[Service]
+ExecStart=/usr/libexec/husky-gnss-bridge
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

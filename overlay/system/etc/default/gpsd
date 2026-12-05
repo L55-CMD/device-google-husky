@@ -1,0 +1,3 @@
+# husky: gpsd reads the NMEA pty provided by husky-gnss-bridge
+GPSD_OPTIONS="-n"
+DEVICES="/run/husky-gnss-pty"
