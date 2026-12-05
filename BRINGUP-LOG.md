@@ -1427,3 +1427,16 @@ The 30 s NMEA-silence re-kick (in-process stop/start from the main-loop
 thread) raced gbinder's IPC thread and SEGV'd under suspend churn
 (observed as a crash loop). Replaced with exit(2) + systemd
 Restart=on-failure for a clean full re-init. Rebuilt and deployed.
+
+### Defect #11 (NFC) — CLOSED (2026-12-05)
+
+Validation complete: with the modern stack deployed, the adapter detects
+and correctly classifies contactless cards repeatedly (13 detect cycles
+observed; live-caught /nfc0/tag13 = Type 4A / ISO-DEP — bank-card class).
+All layers verified: AIDL HAL binding, NCI 2.0 init, RF polling, tag
+detection, tag classification. Bank cards expose no NDEF data (secure
+payment applets), so detect+classify is the maximum any client can do
+with them; NDEF read/write remains available for NDEF-capable tags
+(NTAG etc.) via the org.neard API but is not required for closure.
+Stack ships in the overlay (commit 250e015); reaches the official image
+with the next flash.
