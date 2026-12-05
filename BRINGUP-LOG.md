@@ -1440,3 +1440,19 @@ with them; NDEF read/write remains available for NDEF-capable tags
 (NTAG etc.) via the org.neard API but is not required for closure.
 Stack ships in the overlay (commit 250e015); reaches the official image
 with the next flash.
+
+### Defect #9 — CLOSED-WORKAROUND (2026-12-05)
+
+User-facing defect (messaging app crashes from the 0-byte first-boot
+history.sqlite) is closed: the manual recovery is proven (2026-11-20)
+and the db-guard drop-in (lomiri-history-daemon ExecStartPre removes any
+0-byte history.sqlite before daemon start) ships in the overlay
+(f58a647-era commit), making recurrence self-healing by construction.
+Guard logic host-tested (0-byte removed / valid DB kept / absent no-op).
+
+The underlying first-boot creation failure remains UNKNOWN and is
+treated as an upstream lomiri-history-daemon issue, not a husky port
+defect. WATCH ITEM at the next clean flash (erase userdata): check
+messaging works out of the box; if the guard's "removing 0-byte" journal
+line appears, the race still exists upstream — reopen only if the guard
+fails to heal it.

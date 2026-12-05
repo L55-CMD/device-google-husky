@@ -18,7 +18,7 @@ This repository contains an in-progress Ubuntu Touch port for the Pixel 8 Pro (T
 | GPS/location | **Pipeline complete, fix test pending** (defect #13, 2026-12-05): AIDL IGnss→gpsd bridge (`gnss-bridge/`) + gpsd + `gpsd::Provider` self-start across reboots; NMEA flowing, indoor no-fix as expected; needs outdoor fix test + image build |
 | SSH access | Working on debug images via bring-up key (RNDIS `10.15.19.82`, also Wi-Fi); normal images are key-only and must not expose rescue mode |
 | Calls | **Working** — bidirectional call audio user-verified 2026-12-05 (defect #2 closed) |
-| SMS | **Working** (user-verified 2026-11-22); first-boot history-DB failure made non-fatal by the db-guard drop-in (defect #9 residual) |
+| SMS | **Working** (user-verified 2026-11-22); first-boot history-DB failure closed as CLOSED-WORKAROUND via the self-healing db-guard drop-in (defect #9, 2026-12-05) |
 | MMS | **Working** — receive/display (2026-11-20) and send (2026-11-22) user-verified |
 | Carrier/signal reporting | Working (operator name, MCC/MNC, CellId, LTE registration all report via ofono) |
 | VoLTE | **Not working** (IMS unregistered, `IpMultimediaSystem.Register` fails; likely needs Google IMS/GMS or vendor IMS stack — research item) |
