@@ -1394,3 +1394,36 @@ binaries into the overlay like the GNSS stack and close #11.
 
 Note: nfcd on UT is used by QtConnectivity (libqt5nfc5, org.neard API) —
 the dbus_neard plugin is the app-facing piece.
+
+### Defect #11 (NFC) — FIX VALIDATED on-device (modern nfcd stack)
+
+Deployed the cross-built stack (nfcd 1.2.8 + libncicore 1.2.0 +
+libnciplugin 1.2.3 + nfcd-binder-plugin 1.2.2 AIDL) to the device:
+adapter `/nfc0` binds the AIDL HAL, Powered/Polling=true, Protocols=
+MIFARE/ISO-DEP/NFC-DEP, and a **tag was detected and classified**
+(/nfc0/tag0: Type 4A, ISO-DEP — bank-card class). No CORE_INIT failure
+with the new NCI core. Files integrated into the overlay
+(usr/sbin/nfcd, usr/lib/nfcd/plugins/binder.so, libnci* in
+usr/lib/aarch64-linux-gnu, versioned names matching the stock soname
+links). Remaining for full closure: NDEF read/write round-trip via a
+Qt NDEF app, and an image build+flash. Stock files backed up in
+/home/phablet/*.stock on the device.
+
+### Defect #17 (NEW, workaround known) — display stack wedge → black screen
+
+Symptom: screen goes black (backlight driver reports on, panel probed,
+compositor + greeter running, correct VT) and does not recover with
+brightness writes, compositor restart, or reboot; boot logo still shows
+(panel hardware fine). Occurred once after the gnss-bridge SEGV storm
+(watchdog re-kick race, fixed same day) during suspend/resume churn.
+RECOVERY: `systemctl restart lightdm` brings the display back instantly.
+Suspected trigger: compositor left in a bad state by the crash storm
+during suspend. Watch item: if it recurs without the bridge crash storm,
+investigate panel resume separately.
+
+### gnss-bridge watchdog hardened
+
+The 30 s NMEA-silence re-kick (in-process stop/start from the main-loop
+thread) raced gbinder's IPC thread and SEGV'd under suspend churn
+(observed as a crash loop). Replaced with exit(2) + systemd
+Restart=on-failure for a clean full re-init. Rebuilt and deployed.

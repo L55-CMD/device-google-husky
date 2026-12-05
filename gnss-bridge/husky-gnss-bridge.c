@@ -496,20 +496,15 @@ static gboolean on_tick(gpointer user_data)
             SYNTH_DELAY_S);
     }
     /* NMEA watchdog: the HAL sometimes silently drops the NMEA stream
-     * (observed after system suspend); re-kick the session on silence. */
+     * (observed after system suspend). An in-process re-kick raced the
+     * gbinder IPC thread and SEGV'd, so instead exit and let systemd
+     * (Restart=on-failure) bring the bridge back with a clean session. */
     if (g_start_time) {
-        static time_t last_rekick = 0;
         time_t ref = g_last_nmea > g_start_time ? g_last_nmea : g_start_time;
-        if (last_rekick > ref)
-            ref = last_rekick;
         if (time(NULL) - ref > NMEA_WATCHDOG_S) {
-            last_rekick = time(NULL);
-            logmsg("NMEA silent for %ds; re-kicking GNSS session",
+            logmsg("NMEA silent for %ds; exiting for clean restart",
                 NMEA_WATCHDOG_S);
-            gnss_call0(TX_stop, "watchdog stop");
-            gnss_call0(TX_stopNmea, "watchdog stopNmea");
-            gnss_call0(TX_startNmea, "watchdog startNmea");
-            gnss_call0(TX_start, "watchdog start");
+            _exit(2);
         }
     }
     if (!g_running) {

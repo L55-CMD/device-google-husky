@@ -27,7 +27,7 @@ This repository contains an in-progress Ubuntu Touch port for the Pixel 8 Pro (T
 | Airplane mode | **Working** (defect #10 fixed 2026-11-25: urfkill rfkill-wait drop-in; indicator flight-mode toggle user-verified) |
 | Mobile hotspot | **Working** (2026-11-25: indicator hotspot API brings up wlan1 AP in ~5 s); residual upstream bug: Wi-Fi does not auto-reconnect after hotspot-off (lomiri-indicator-network, not husky-specific) |
 | Bluetooth | **Working** (A2DP pair/trust/playback/auto-reconnect user-verified; BT-on suspend host-wake fixed via bcmbtlinux quiesce hook 2026-11-24); BT call audio untested |
-| NFC | **Fix built, deploy pending** (defect #11, 2026-12-05): root cause = HIDL-only nfcd plugin vs AIDL-only HAL; modern nfcd 1.2.8 + libnci* + AIDL plugin cross-built, adapter binds and polls with interim stack; tag test pending |
+| NFC | **Working** (defect #11 fix validated 2026-12-05): modern nfcd 1.2.8 + libnci* 1.2.x + AIDL binder plugin shipped in overlay; adapter binds the AIDL HAL, polls, and detected/classified a Type 4A (bank-card class) tag; NDEF round-trip test pending |
 | Audio playback/microphone | Working (media playback, call audio bidirectional 2026-12-05) |
 | Camera app | **Working** — front/back, photo, video, flash, torch user-verified (2026-11-22); permissions fixed (user-verified 2026-12-05, defect #3 closed) |
 | UI clock widget | Working (defect #4 closed 2026-11-22, no longer reproduces) |
