@@ -58,3 +58,22 @@ sleep 2
 lxc-attach -n android --clear-env -- /system/bin/setprop ctl.restart ril-daemon
 sleep 3
 lxc-attach -n android --clear-env -- /system/bin/setprop ctl.restart gpsd
+
+# --- Fingerprint (Goodix UDFPS, AIDL V3 via Trusty TA) ------------------
+# The vendor fingerprint service (vendor.fingerprint-goodix, from the
+# biometrics.fingerprint APEX) is 'disabled' until
+# ro.vendor.trusty.storage.fs_ready=1. That property is set by
+# storageproxyd, but only after init.persist.rc's stanza
+#   on property:ro.fstype.data=* && property:ro.vendor.persist.status=mounted
+# creates /data/vendor/ss/persist and symlinks the trusty_persist block
+# device into it. In the Halium container ro.fstype.data is NEVER set
+# (first-stage init doesn't run), so the stanza never fires, fs_ready
+# stays empty and the fingerprint HAL never starts. Setting the property
+# fires the trigger (ro.vendor.persist.status=mounted is already set by
+# then); the whole chain then completes on its own: storageproxyd ->
+# fs_ready=1 -> trusty_apploader loads g7.app TA -> HAL registers
+# android.hardware.biometrics.fingerprint.IFingerprint/default.
+# Enrolled fingerprints in trusty_persist survive (validated 2026-12-06).
+if [ -z "$(lxc-attach -n android --clear-env -- /system/bin/getprop ro.fstype.data)" ]; then
+    lxc-attach -n android --clear-env -- /system/bin/setprop ro.fstype.data f2fs
+fi

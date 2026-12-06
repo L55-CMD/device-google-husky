@@ -1630,3 +1630,44 @@ Remote inventory of present-but-untested chains, plus user validation:
 - **biometryd:** crashes with a signal at boot (restart loop → gives up).
   Hardware (goodix_fingerprint input) enumerates fine. Needs a backtrace
   (same playbook as the aethercast SEGV).
+
+### Fingerprint root-caused; Android-side HAL now RUNNING (2026-12-06)
+
+Started as "biometryd SEGV" investigation; turned out to be a two-sided
+story with a clean win on the Android side.
+
+**UT side (the crash):** biometryd dies on
+`library "libbiometry_fp_api.so" not found` → SEGV. That shim (which
+upstream ports ship inside the halium system image at
+`/system/lib64/libbiometry_fp_api.so`) wraps the HIDL @2.1 fingerprint
+HAL. Husky's HAL is **AIDL V3**, so even shipping the shim would not be
+sufficient — biometryd needs an AIDL V3 client (same situation as NFC
+before the modern nfcd port). The SEGV-on-missing-lib is also an
+upstream robustness bug worth reporting.
+
+**Android side (the real find):** the Goodix UDFPS HAL ships as an APEX
+(`/vendor/apex/com.google.android.hardware.biometrics.fingerprint.apex`,
+auto-mounted by apexd) but its service `vendor.fingerprint-goodix` is
+`disabled` until `ro.vendor.trusty.storage.fs_ready=1`. Chain of the
+bug:
+
+1. `fs_ready` is set by storageproxyd, but only after init.persist.rc's
+   stanza `on property:ro.fstype.data=* && property:ro.vendor.persist.status=mounted`
+   creates `/data/vendor/ss/persist` and symlinks the `trusty_persist`
+   block device (sda8) into it.
+2. `ro.vendor.persist.status=mounted` IS set (persist partition mounts
+   fine), but **`ro.fstype.data` is NEVER set in the Halium container**
+   (first-stage init doesn't run) → the stanza never fires → no
+   `/data/vendor/ss` → storageproxyd never reports ready →
+   `fs_ready` empty → TA never loaded → HAL never enabled.
+3. Fix: `setprop ro.fstype.data f2fs` once per container boot (property
+   triggers fire on set). Verified live: stanza ran, symlink + existing
+   `nsp` (enrolled-print store from stock, 811 KB, dated 2024-11-18)
+   appeared, `fs_ready=1`, trusty_apploader loaded the `g7.app` TA,
+   `android.hardware.biometrics.fingerprint-service.goodix` started and
+   `IFingerprint/default` registered on binder.
+
+Fix made persistent in `device-hacks` (guarded setprop; ro.* props are
+set-once) and deployed to the phone. **Remaining for actual unlock:**
+UT-side AIDL V3 client for biometryd (or a husky bridge in the style of
+husky-gnss-bridge), plus Lomiri unlock UI (absent upstream).

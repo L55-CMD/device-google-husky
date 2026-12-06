@@ -35,7 +35,7 @@ This repository contains an in-progress Ubuntu Touch port for the Pixel 8 Pro (T
 | Camera/video acceleration | Working on integrated baseline (defect #6 closed 2026-11-20; MFC bound via samsung_iommu_v9 + pKVM ramdisk segment) |
 | Suspend/resume / shutdown | Working with quiesce/auto-heal hooks (overnight idle-suspend user-verified 2026-11-22); clean poweroff passes; PM_AUTOSLEEP parked by decision; intermittent cold-boot Lomiri crash-loop remains open (defect #8, 0/6 reproduction) |
 | Offline charging | Working (charging screen when powered off, user-verified 2026-11-22) |
-| Fingerprint | **Not feasible near-term** — no fingerprint HAL service in the Android 16 container and no Lomiri fingerprint-unlock support upstream |
+| Fingerprint | **Android side WORKING** (2026-12-06: Goodix AIDL V3 HAL from the biometrics APEX now starts — root cause was unset `ro.fstype.data` in the container blocking trusty storage init; fix in device-hacks; enrolled prints survive in trusty_persist). **UT side blocked**: biometryd SEGVs (missing `libbiometry_fp_api.so`) and only speaks HIDL-2.1-era API — needs an AIDL V3 client; no Lomiri fingerprint-unlock support upstream |
 | Wireless charging | Untested (no Qi charger available) |
 | USB-C DisplayPort | Untested (usbdp_gbinder service ships and runs; needs display hardware) |
 
