@@ -1693,3 +1693,15 @@ User report: camera app opens but viewfinder never starts. Trace:
 Operational note: if an app "does nothing" after first launch, check
 `ps aux | grep trust-prompt` for an orphaned prompt — the prompt can
 outlive its app instance and silently gate every later launch.
+
+### Re-confirmations on the 250e015 flash (2026-12-06, user-verified)
+
+- UI clock widget: WORKING (was already closed 2026-11-22; re-confirmed).
+- Bottom-region scanout artifact: still GONE (closed 2026-11-19/20;
+  user asked about it — no visible artifact on this flash).
+- Camera app: viewfinder streaming validated after clearing a stale
+  trust-prompt (see incident note above).
+
+Note for readers: the GitHub front page renders `main`, which predates
+several closures above — `test-audio-restore` is the live status until
+the branch is promoted.
