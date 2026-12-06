@@ -1546,3 +1546,56 @@ Watch items: curve tuning is first-guess (tune to taste); verify the
 lomiri Brightness settings toggle reflects/controls the state; check
 behaviour across suspend (repowerd must re-enable on resume — its state
 persists via com.lomiri.Repowerd.Settings).
+
+## 2026-12-06 — 250e015 debug flash COMPLETED; defect #18 (exec-bit packaging) found + fixed; defect #17 recurrence
+
+### Flash (the in-flight step from handover 2026-12-05)
+
+Phone had left fastboot and booted the old system on its own (RNDIS
+rescue up). Re-entered fastboot via the documented BCB method
+(`bootonce-bootloader` → /dev/sda3), then flashed all six partitions
+from `husky-flash/2a38633-debug` (release 250e015, debug variant).
+No userdata erase; SSH key survived. Boot to Lomiri OK.
+
+Post-flash checklist results:
+
+- config-husky.xml scp'd + installed, repowerd restarted — OK
+- userAutobrightnessEnable(true) — OK
+- Android container RUNNING, lightdm active
+- GPS: husky-gnss-bridge + gpsd + lomiri-location-service all active;
+  bridge receiving HAL callbacks (sv status flowing), pty created
+- NFC: nfcd active, /nfc0 adapter on D-Bus
+- Failed units: biometryd (known, fingerprint unvalidated),
+  console-setup (benign)
+- STILL PENDING (needs hands on device): messaging-app first-open
+  (defect #9 db-guard out-of-box validation), visual UI pass
+
+### Defect #18 (NEW, FIXED-IN-REPO) — GPS/NFC binaries shipped mode 0644 → 203/EXEC crash loops
+
+husky-gnss-bridge, gpsd and nfcd were committed to the overlay with git
+mode 100644, so the 250e015 image shipped them non-executable:
+husky-gnss-bridge and nfcd crash-looped with status=203/EXEC, gpsd
+never got its pty. Live fix on-device: chmod 755 the three binaries
+(all services then went active).
+
+Root cause is two-layered:
+
+1. The binaries were committed without the exec bit
+   (`git update-index --chmod=+x` fixes; done).
+2. The validate-overlay.sh mode check was SILENTLY DEAD: it parsed
+   `git ls-files -s` with `read -r mode _ path`, but the output has FOUR
+   fields (mode sha stage<TAB>path), so `path` captured "0<TAB><path>"
+   and no case pattern ever matched. Fixed to `read -r mode _ _ path`
+   and extended the whitelist to `overlay/system/usr/sbin/*` +
+   `overlay/system/usr/libexec/husky-gnss-bridge`. Regression-tested:
+   forcing gpsd back to 100644 now fails validation.
+
+Note: .so payloads (libnci*, nfcd plugins, pulse modules, halium
+lib64) at 0644 are fine — dlopen needs only read.
+
+### Defect #17 recurrence — blank screen on first boot after flash
+
+Fresh flash booted to a BLACK screen with lomiri-system-compositor +
+spinner both alive (spinner wedged at ~26% CPU) — the documented #17
+wedge. `systemctl restart lightdm` recovered it; UI came up clean.
+Confirms #17 reproduces on fresh flashes; recovery unchanged.

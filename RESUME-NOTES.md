@@ -32,9 +32,16 @@ freeze has been bisected and repeatedly boot-tested.
    charging, USB-C DP, fingerprint.
 3. Defect #16: CLOSED-WORKAROUND. Fix integrated in overlay-debug
    (`husky-rndis-rescue`, pinned composer + e0/01/03 codes); validated
-   live incl. replug. Remaining: validate on flashed image, then remove
-   the ad-hoc `/userdata/husky-usb-diag*` on the phone.
+   live incl. replug. 2026-12-06: RNDIS rescue came up on the fresh
+   250e015 flash (boot path validated). Remaining: replug test on this
+   image, then remove the ad-hoc `/userdata/husky-usb-diag*` on the phone.
 4. Camera/SMS permissions: CLOSED 2026-12-05 (user-reported, defect #3).
    Defect #9 residual: 0-byte history.sqlite guard added to the normal
-   overlay (db-guard.conf drop-in); validate on the next clean flash —
-   messaging app should work out of the box with no manual recovery.
+   overlay (db-guard.conf drop-in); the clean flash happened 2026-12-06 —
+   remaining: open the messaging app once on-device to confirm it works
+   out of the box with no manual recovery.
+5. Defect #18: FIXED-IN-REPO 2026-12-06 (exec bits on GPS/NFC binaries +
+   validator read-arity bug; see BRINGUP-LOG 2026-12-06). The live chmod
+   on the phone is redundant once the next CI image is flashed. Note:
+   defect #17 (black screen) recurred on the fresh-flash first boot;
+   lightdm restart recovered.
