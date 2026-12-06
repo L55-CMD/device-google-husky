@@ -1567,8 +1567,16 @@ Post-flash checklist results:
 - NFC: nfcd active, /nfc0 adapter on D-Bus
 - Failed units: biometryd (known, fingerprint unvalidated),
   console-setup (benign)
-- STILL PENDING (needs hands on device): messaging-app first-open
-  (defect #9 db-guard out-of-box validation), visual UI pass
+- STILL PENDING (needs hands on device): visual UI pass
+
+### Defect #9 — CLOSED-VALIDATED (2026-12-06)
+
+Messaging app first-open on the fresh 250e015 flash: lomiri-messaging-app
+started and stayed up, user-confirmed normal UI. history.sqlite healthy
+(53 KB, no 0-byte state, no manual recovery), history daemon clean at
+boot, both Telepathy accounts (slot1/slot2) verified `accountId match,
+nothing to do`. The db-guard drop-in makes fresh flashes work out of the
+box — no residual items left.
 
 ### Defect #18 (NEW, FIXED-IN-REPO) — GPS/NFC binaries shipped mode 0644 → 203/EXEC crash loops
 

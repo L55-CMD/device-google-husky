@@ -36,10 +36,8 @@ freeze has been bisected and repeatedly boot-tested.
    250e015 flash (boot path validated). Remaining: replug test on this
    image, then remove the ad-hoc `/userdata/husky-usb-diag*` on the phone.
 4. Camera/SMS permissions: CLOSED 2026-12-05 (user-reported, defect #3).
-   Defect #9 residual: 0-byte history.sqlite guard added to the normal
-   overlay (db-guard.conf drop-in); the clean flash happened 2026-12-06 —
-   remaining: open the messaging app once on-device to confirm it works
-   out of the box with no manual recovery.
+   Defect #9: CLOSED-VALIDATED 2026-12-06 — messaging app first-open on
+   the fresh flash worked out of the box (healthy DB, clean daemon).
 5. Defect #18: FIXED-IN-REPO 2026-12-06 (exec bits on GPS/NFC binaries +
    validator read-arity bug; see BRINGUP-LOG 2026-12-06). The live chmod
    on the phone is redundant once the next CI image is flashed. Note:
