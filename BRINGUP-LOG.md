@@ -1705,3 +1705,23 @@ outlive its app instance and silently gate every later launch.
 Note for readers: the GitHub front page renders `main`, which predates
 several closures above — `test-audio-restore` is the live status until
 the branch is promoted.
+
+### Miracast: aethercast startup SEGV ROOT-CAUSED + FIXED (2026-12-06 late)
+
+The v1 patched binary died silently before any logging. strace (no gdb on
+device) caught it: `statx(0x65612f6e75722f1e, ...) = EFAULT` — the "path
+pointer" is ASCII `/run/ae`. Root cause: the zig/libc++ build called
+boost::filesystem (compiled libstdc++ lib); path embeds std::string whose
+layout differs across the ABIs, so the library read inline string bytes as
+a pointer. Crash site: Service::CreateRuntimeDirectory().
+
+Fix: removed all compiled-boost usage (boost::filesystem in service.cpp +
+utils.cpp → POSIX stat/mkdir/access/nftw; boost_thread/program_options
+were linked but unused). Built aethercast-bin-v2 with the same zig
+pipeline (recipe in docs/HANDOVER-2026-12-06.md), installed on the phone
+with the patched libwds (stock backups on device).
+
+Status: service ACTIVE under systemd, D-Bus name registered, P2P
+discovery finds real sinks (TCL Roku TV, Samsung 7 Series). Connect test
+to AEGIS pending (app in listen mode; not yet discovered at wrap-up).
+After connect validation: submit GString fix + boost-removal upstream.
