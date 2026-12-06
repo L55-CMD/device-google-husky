@@ -1607,3 +1607,26 @@ Fresh flash booted to a BLACK screen with lomiri-system-compositor +
 spinner both alive (spinner wedged at ~26% CPU) — the documented #17
 wedge. `systemctl restart lightdm` recovered it; UI came up clean.
 Confirms #17 reproduces on fresh flashes; recovery unchanged.
+
+### Device capability audit (2026-12-06, on 250e015 flash)
+
+Remote inventory of present-but-untested chains, plus user validation:
+
+- **Haptics: WORKING (user-verified).** Full chain confirmed present and
+  functional: `android.hardware.vibrator-service.cs40l26` running in the
+  container, `cs40l26_input` kernel device with FF caps (124020000),
+  libqt5feedback5-hfd plugins installed UT-side. No bridge was ever
+  needed — the chain was complete but never exercised.
+- **Bluetooth: re-confirmed WORKING by user on this flash** (A2DP chain:
+  hci0 UP, module-bluez5-discover with A2DP sink + fake SCO sinks,
+  ofono HFP-AG/DUN profiles registered).
+- **Defect #16 final residuals cleared:** replug test PASSED on the
+  flashed image (gadget recomposed as HUSKY-RNDIS-RESCUE, RNDIS + SSH
+  back immediately); /userdata/husky-usb-diag* leftovers already absent.
+  #16 has no remaining items.
+- **A-GPS/SUPL:** no assistance config found — cold fixes will be slow;
+  check whether the vendor GNSS HAL self-assists before building
+  anything.
+- **biometryd:** crashes with a signal at boot (restart loop → gives up).
+  Hardware (goodix_fingerprint input) enumerates fine. Needs a backtrace
+  (same playbook as the aethercast SEGV).
