@@ -1671,3 +1671,25 @@ Fix made persistent in `device-hacks` (guarded setprop; ro.* props are
 set-once) and deployed to the phone. **Remaining for actual unlock:**
 UT-side AIDL V3 client for biometryd (or a husky bridge in the style of
 husky-gnss-bridge), plus Lomiri unlock UI (absent upstream).
+
+### Camera "no viewfinder" incident — stale trust-prompt (2026-12-06, RESOLVED)
+
+User report: camera app opens but viewfinder never starts. Trace:
+
+- Android camera stack was healthy the whole time (provider@2.7-google
+  from the camera APEX, ICameraProvider + media.camera registered,
+  Lyric graph build + stream config succeed on request).
+- An earlier app launch briefly streamed (22:27:45 Start → 22:27:46
+  client disconnect after ~450 ms) — HAL fine, client side gave up.
+- Root cause: a **stale trust-prompt** ("Camera wants to access your
+  current location") from the FIRST launch (22:26) was still alive and
+  unanswered; subsequent app instances enumerated cameras but never
+  started the viewfinder ("viewfinder resolutions is not known yet" in
+  the app log; zero CameraService connect attempts for the new PID).
+- Fix: kill the stale trust-prompt (and the wedged app instance),
+  relaunch, answer the prompt → sustained `Start camera streaming`,
+  viewfinder live, user-confirmed.
+
+Operational note: if an app "does nothing" after first launch, check
+`ps aux | grep trust-prompt` for an orphaned prompt — the prompt can
+outlive its app instance and silently gate every later launch.
