@@ -1801,13 +1801,26 @@ OK (`VID_18D1&PID_4EE3` HUSKY-RNDIS-RESCUE) while `Get-NetAdapter` lists
 nothing. A **device disable/enable cycle** (no replug) restores the adapter
 — validated: Ethernet 3 Up, ping 1 ms.
 
-Deployed: `husky-verify/fix-connect.ps1` (dynamic instance-id match,
-hub-rescan fallback, logs to `~/fix-connect.log`) + scheduled task
-`HuskyRndisAutoFix` on AEGIS running it every 10 min. Replug remains the
-last-resort fallback (task logs "physical replug required" when the USB
-device itself is gone). Follow-up: why the dwc3 role bounces at all
-(max77759tcpc CC chatter? — the bounce at 14:55 followed phone movement;
-idle drops at 13:40 did not).
+Deployed (defense in depth, all on AEGIS):
+1. `husky-verify/usb-keepalive.ps1` + scheduled task `HuskyUsbKeepalive` —
+   ICMP to 10.15.19.82 every 20 s (traffic defeats idle-based suspend).
+2. `husky-verify/disable-power-mgt.ps1` (applied 2026-12-07) —
+   PnPCapabilities=24 on the RNDIS NIC class entries; SelectiveSuspendEnabled=0
+   + EnhancedPowerManagementEnabled=0 on all USB composite entries for the
+   phone (incl. historical rescue/initrd identities); hub selective suspend
+   off on both root hubs.
+3. `fix-connect.ps1` + `HuskyRndisAutoFix` (10-min) — automatic recovery
+   (device bounce; hub rescan; replug fallback) for drops that still occur.
+
+Leading theory for the bounce trigger (INFERRED, matches hourly+idle pattern):
+Windows USB selective suspend idles the port -> VBUS/power dip -> the phone's
+max77759tcpc TCPC reports detach -> exynos-dwc3 sets role none -> re-detect
+6.6 s later. Physical cable motion (14:55-class) is a second, irreducible
+trigger. Validation criterion: no new entries in fix-connect.log over the
+next hours of connected idle.
+
+Follow-up (kernel track): dwc3-exynos role-switch debounce for transient
+TCPC detach reports — candidate patch for the 2026-09 kernel cycle.
 
 **Next discriminating actions:** (a) `dmesg` on the phone immediately after
 a drop, BEFORE replug (dwc3 disconnect? gadget teardown? xHCI error?);
