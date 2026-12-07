@@ -1790,10 +1790,24 @@ recovery found to date.
   context (~13:40, ~14:48-adjacent flapping) — the "P2P/USB-load-only"
   theory is dead; it drops under load AND at idle.
 
-**Validated workaround (standing procedure):** unplug/replug + automatic
-SSH retry loops in every scripted phone interaction. Also seen: SSH
-accepting a connection then stalling mid-session while ICMP still flows
-(14:52) — sshd/usb-gadget path degrades before the link fully dies.
+**FIXED-WORKAROUND (2026-12-07, validated):** root cause chain identified
+and a software recovery deployed. Mechanism: (1) the phone's gadget role
+bounces spontaneously — `exynos-dwc3 11210000.usb: turn off USB gadget /
+set desired role to none` then back to device ~7 s later (caught in dmesg,
+timestamp 65876 = 14:55:16, matching an observed SSH-flap window; phone
+self-heals, no reboot); (2) Windows re-enumerates the USB device but FAILS
+to re-instantiate the NetAdapter — `Get-PnpDevice` shows the RNDIS device
+OK (`VID_18D1&PID_4EE3` HUSKY-RNDIS-RESCUE) while `Get-NetAdapter` lists
+nothing. A **device disable/enable cycle** (no replug) restores the adapter
+— validated: Ethernet 3 Up, ping 1 ms.
+
+Deployed: `husky-verify/fix-connect.ps1` (dynamic instance-id match,
+hub-rescan fallback, logs to `~/fix-connect.log`) + scheduled task
+`HuskyRndisAutoFix` on AEGIS running it every 10 min. Replug remains the
+last-resort fallback (task logs "physical replug required" when the USB
+device itself is gone). Follow-up: why the dwc3 role bounces at all
+(max77759tcpc CC chatter? — the bounce at 14:55 followed phone movement;
+idle drops at 13:40 did not).
 
 **Next discriminating actions:** (a) `dmesg` on the phone immediately after
 a drop, BEFORE replug (dwc3 disconnect? gadget teardown? xHCI error?);
