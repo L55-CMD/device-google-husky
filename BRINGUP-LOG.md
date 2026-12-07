@@ -1761,3 +1761,69 @@ Leading suspicion (INFERRED): symmetric driver limitation — AEGIS, with its st
 ### Upstream patch status
 
 GString `->str` fix + boost::filesystem removal remain UNCOMMITTED upstream. The connect-validation gate is not met; recommended to still submit both (they are independently correct and validated up to group formation), noting the remaining receiver-side blocker. Patches/build recipe: bring-up host `~/husky-miracast/` (BUILD-NOTES.md, src-trees/aethercast all patches applied).
+
+
+## 2026-12-07 — RNDIS-drop re-attribution (RETRACTED as "new defect")
+
+The three drops logged above (10:59, 11:24, ~13:40) were initially filed as
+new defect #19. **Corrected per user: this is the long-standing RNDIS link
+drop, present since the first UT install** — documented in
+HANDOVER.md §3 ("RNDIS link drops occasionally: unplug/replug the USB cable
+fixes it", 2026-11-10/11), seen across sessions (3 drops in the 2026-11-13
+session alone), and lumped under defect #16's umbrella in
+NEXT-SESSION-NOTES ("RNDIS drops constantly (defect #16): replug fixes;
+always retry loops"). A subset of past "drops" were actually the phone's
+spontaneous reboots (defect #8 family — 2026-11-14 root-cause note in
+HANDOVER.md §10: fresh-uptime dmesg timestamps when the link returned).
+
+**Standing workaround (validated all day today):** unplug/replug the USB
+cable + automatic SSH retry loops — no software-side recovery exists to date.
+
+2026-12-07 addendum (kept from the retracted entry): an idle-context drop
+(~13:40, no P2P active) weakens the "P2P-load-only" theory; next time a drop
+occurs, capture `dmesg` on the phone BEFORE replug (dwc3 disconnect/gadget
+teardown?) and try a configfs/UDC rebind to test software recovery.
+
+
+## 2026-12-07 — Kernel refresh track opened: android14-6.1-2026-09_r10 (experiment IN FLIGHT)
+
+Context: v1.0 shipped on `android14-6.1-2025-08_r8`. The GKI branch is still
+publishing (latest: `android14-6.1-2026-09_r*`, 13 months of backports past
+the baseline) and nears end-of-life — the last published tag becomes the
+port's de-facto forever kernel (zuma is a 6.1-lifetime device; LineageOS
+23.2 also ships 6.1 for husky). One final refresh, properly validated, is
+worth more than incremental hops.
+
+Retrospective clarification (from repo archaeology): "r12" and the panicking
+`test-r8-lazylink` lineage are the SAME story. The lazylink stack = good base
+`0f72552` + 8 experimental S2MPU commits (`e6821cd` noop-manual-control,
+`6edb872` phy runtime-PM control, `2d2e8ef` hold-awake/async-link,
+`4cbfc29` phy-probe defer, `8534f13` s2mpu lazy-link + self-pin,
+`05f10bf` drop power-path lookup, `8620ca4`+`62aa8c2` diagnostic+revert,
+`6d9a427` dwc3 glue defer) — those were attempted FIXES for the freeze seen
+when the good stack ran on newer GKI tags (the "r12 freeze"). Both the freeze
+(root cause never found) and the lazylink cures (panics) are parked history.
+The known-good r8 stack (`halium-husky` @ `22c33ed`) contains NONE of the
+lazylink series.
+
+### Experiment 1 (in flight)
+
+- **Hypothesis:** the 2025-08_r8→r12-era S2MPU freeze class is resolved
+  upstream by 2026-09; the known-good patch stack boots clean on it.
+- **Variable:** kernel/common tag ONLY: `android14-6.1-2025-08_r8` →
+  `android14-6.1-2026-09_r10` (same LTS branch, same KMI). Patch stack
+  unchanged (`halium-husky` @ `22c33ed`).
+- **Expected result:** boot to Lomiri, container/NM/repowerd up, Wi-Fi and
+  suspend healthy over a burn-in. Failure signatures: early-boot S2MPU/pKVM
+  panic or freeze (storage never probes, no ADB/RNDIS).
+- **Artifacts:** manifest branch `test-kernel-202609` (kernel.zip), device
+  branch `test-kernel-202609` (debug image). Pushed 2026-12-07 ~13:50 UTC.
+- **If freeze reproduces:** bisect the GKI tag backward monthly
+  (2026-09 → 2026-06 → … → 2025-08) with the stack constant; the freeze
+  window was originally ~2 weeks wide, upstream may have closed it; if a
+  window persists, test ONE lazylink-era candidate at a time (panic risk
+  documented above).
+- **Promotion gate (if green):** ≥3 clean cold boots, full hardware
+  regression matrix (README matrix), overnight suspend, then tag
+  `known-good-final-2026XX`, update `dependencies.lock`/README/BRINGUP.md
+  baseline, and only then consider moving `main`.
