@@ -1932,3 +1932,48 @@ If the new rootfs does NOT fix the SEGV: next probe is running the container
 interface changed (task_struct SysVIPC ABI patch 0001 is a candidate - it
 merged as already-upstream on 2026-09; if the container bionic expects the
 padded ABI and 2026-09 changed padding, that is the smoking gun).
+
+
+## 2026-12-07 — 2026-09 kernel: boot VALIDATED, container SEGV found (defect #21), rolled back
+
+Flashed `latest-test-kernel-202609-debug` 21:13 UTC. Rolled back to
+`latest-main-debug` 23:00 UTC. Phone fully functional again (verified:
+container 149 services, display, Wi-Fi, ofono/NM/repowerd active).
+
+### VALIDATED (the point of the whole exercise)
+- android14-6.1-2026-09_r10 (6.1.176) **boots clean on husky**: no S2MPU
+  freeze/panic; `s2mpu device 1ee70000.s2mpu_s0_g3d successfully configured`;
+  Wi-Fi, lightdm, ALS/auto-brightness all working. The r12-era freeze class
+  is GONE upstream. The kernel refresh track is therefore viable - the only
+  blocker is defect #21.
+
+### Defect #21 (NEW, blocks kernel promotion): Android container /init crashes on 6.1.176
+- `lxc-start -n android`: container set up fine, /init exec'd, exits <100ms.
+  lxc reports SIGSEGV; chroot strace shows bionic **abort()** (SIGABRT with a
+  75-byte abort message) right after mounting /debug_ramdisk +
+  /second_stage_resources tmpfs and failing to open /dev/null (chroot artifact).
+- Real-container kmsg: init first stage + second stage start, 2x SELinux
+  restorecon (disabled), then silence and death. No abort text reaches kmsg.
+- INTERMITTENT: systemd/lxc retry cycles occasionally leave the container
+  "RUNNING" (lxc-ls) but Android userspace is hollow (bootanim stopped,
+  no services) - which also kills Lomiri (compositor needs hwcomposer).
+- EXONERATED: android-rootfs.img mismatch (NEW rootfs swapped in - same
+  crash); /lib/modules empty (image-consistent; binder is built-in =y on both
+  kernels); system_dlkm/vendor_dlkm structure (sound in both zips).
+- NEXT: catch the bionic abort message (75 bytes) - options: init
+  strace INSIDE a real container mount-ns (nsenter from a paused lxc-start),
+  or pstore/console capture, or bisect the 6.1.145->6.1.176 delta for
+  task_struct/SysVIPC ABI changes (patch 0001 merged as already-upstream on
+  2026-09 - the padding semantics deserve a second look), or test an
+  intermediate monthly GKI tag (2025-12) to bisect WHEN the container broke.
+
+### Operational notes from the flash cycle
+- Full-image-set + userdata-preserved flashes work in ~4 min; super write
+  ~140 s. One super flash stalled (USB drop mid-write - defect #19 strikes
+  fastboot too) leaving a STUCK boot; force-reboot to fastboot + re-flash
+  recovered cleanly.
+- The phone-side download trick (systemd-run + python3 urllib, GitHub over
+  Wi-Fi) bypasses the flaky RNDIS entirely - use it for big transfers.
+- Phone idle-suspend now drops RNDIS on a ~10-min cadence when unwakelocked
+  (evening drops) - distinct from the dwc3 bounce; keep a wakelock for
+  sessions, accept sleep otherwise.
