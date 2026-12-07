@@ -1858,3 +1858,37 @@ lazylink series.
   regression matrix (README matrix), overnight suspend, then tag
   `known-good-final-2026XX`, update `dependencies.lock`/README/BRINGUP.md
   baseline, and only then consider moving `main`.
+
+
+## 2026-12-07 — GPS outdoor test (#13): no fix; two infrastructure defects found
+
+First outdoor validation attempt (user walk, ~12 min sky access, capture armed
+14:46): receiver REPORTS 30-33 satellites visible but **sats_used = 0 the
+entire session, no fix at all**. A-GPS/SUPL assistance is absent on this image
+(2026-12-06 audit: "no assistance config found — cold fixes will be slow"), but
+12 min at zero used-with-30-visible is NOT normal cold-start behaviour. Two
+infrastructure defects surfaced while instrumenting:
+
+### Defect #20 (NEW): gpsd silently loses its device when the bridge recreates the pty
+
+`husky-gnss-bridge` holds `/run/husky-gnss-pty -> /dev/pts/N`; on bridge
+restart the pts number changes (observed 14:34 and 16:03) and gpsd keeps its
+fd to the OLD pts → `DEVICES: []` on localhost:2947 while both services report
+active. GPS silently dead until `systemctl restart gpsd`. Happened twice in
+one day. FIX DIRECTION: gpsd `Restart=`/`ExecStartPost` re-check, or a oneshot
+trigger on pty symlink change (`systemd.path` on
+/run/husky-gnss-pty → restart gpsd). Watch item for the overlay.
+
+### sshd port-22 resilience note (#19 addendum)
+
+During link degradation the rescue sshd (:8022) stopped accepting while the
+regular sshd (**:22**) kept working — port 22 is the more reliable channel
+during partial degradation. Retry chains should try 22 first, then 8022.
+
+### GPS next discriminating action
+
+Re-run with C/N0 capture (script ready, `husky-verify/arm-gps-outdoor.sh` +
+gps-watch v2 logging per-sat C/N0): healthy signals (>30 dB-Hz) at used=0 →
+HAL/engine or assistance problem (then: SUPL/agnss injection path); weak
+signals → environment/assistance problem (then: A-GPS data source). The
+walk also needs confirmation the phone actually had open sky (vs window).
