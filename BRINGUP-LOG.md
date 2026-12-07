@@ -1725,3 +1725,39 @@ Status: service ACTIVE under systemd, D-Bus name registered, P2P
 discovery finds real sinks (TCL Roku TV, Samsung 7 Series). Connect test
 to AEGIS pending (app in listen mode; not yet discovered at wrap-up).
 After connect validation: submit GString fix + boost-removal upstream.
+
+
+## 2026-12-07 — Miracast connect test: aethercast v2 validated to P2P group formation; blocked by AEGIS GO-Neg non-response
+
+Session goal (from HANDOVER-2026-12-06): connect phone → AEGIS (Windows bring-up host) over Miracast, then submit the two aethercast patches upstream. Result: connect NOT achieved; blocker is on the AEGIS receiver side (root cause UNKNOWN). Several new phone-side facts established. Evidence: phone `~/aeth-test/{try2..try7}.log`, `connect-run.log`; AEGIS-side registry notes; wpa_supplicant DEBUG journal windows (phone journal, 11:16:06–11:16:52 UTC is the cleanest single attempt).
+
+### VALIDATED (phone side)
+
+- **GString `->str` fix carries the connect past the old NM profile-rejection stall.** `connection-add-activate ... result="success"`, activation proceeds association → configuration. The old `ipv4.dhcp-hostname: property is empty` failure is gone. (Previously: every connect died there.)
+- **aethercast v2 + patched libwds run stable under systemd**: discovery, D-Bus API, display lock all functional across ~2.5 h of testing.
+- **aethercast idle-exit behavior quantified**: 60 s idle timer started at service start; ANY `Manager.Scan()` call resets it (Service::Scan → StopIdleTimer+StartIdleTimer, src/ac/service.cpp:544). Repeated 30–40 s interval scans keep one instance alive indefinitely; otherwise dbus activation churns instances and discovery results vanish between them. Operational rule for all future aethercast tests: hold a scan keepalive.
+- **`Device.Connect` takes a role string** (`source`); calling without args errors. Object paths: Manager at `/org/aethercast`, devices at `/org/aethercast/dev_<MAC-underscored>`.
+- **AEGIS (Intel AX200) is discoverable and answers Provision Discovery in <1 s** (`P2P-PROV-DISC-PBC-RESP`, config_methods 0x80). WFD sink subelements present; listens on 5 GHz ch 153–165 (5765/5785/5805 observed — NON-social channels), which makes discovery flaky per-scan (works only while the Connect app is in its post-launch active-search window; relaunch the app before scanning).
+- **GO Negotiation Request TX is ACKed by AEGIS every time** (ack=1 at -58..-69 dBm) — the RF path is healthy in both directions at the MAC layer.
+
+### ROOT BLOCKER (receiver side, UNKNOWN mechanism)
+
+AEGIS never sends a **GO Negotiation Response**. wpa retransmits the request ~1/s (ACKed each time); NM's 45 s wifi-p2p activation watchdog (`supplicant-timeout`) then fails the activation. Exonerated hypotheses, each tested today:
+- NOT the consent prompt: ConsentToast was 2 (always ask), relaxed to 1 (first-time) — no prompt EVER appeared on AEGIS in any attempt, before or after the change.
+- NOT provision-discovery gating: `p2p_prov_disc <mac> pbc` answered in <1 s, then immediate `p2p_connect` still got no GO-Neg-Response (11:49:54).
+- NOT wlansvc state: service restart + fresh Connect app — same behavior (11:52–11:55).
+- NOT our operating-channel proposal (class 128 ch 40/48): `p2p_set oper_*` unsupported in this wpa build so not fully swept, but PD success + GO-Neg silence is inconsistent with channel-negotiation rejection.
+- NOT stale pairing: first-ever contact from this phone.
+
+Leading suspicion (INFERRED): symmetric driver limitation — AEGIS, with its station associated to VM5267455 (5 GHz) and WFD listener dwelling on ch 153–165, may fail to off-channel-TX the Response to our 2.4 GHz listen channel (ch 11) and drops it silently. Not directly provable from the phone side. Next discriminating action: capture Wi-Fi on AEGIS (netsh wlan trace / WPA packet capture of the WFD adapter during an attempt) to see whether a GO-Neg-Response leaves the Intel card; or test against a different sink (Samsung TV 66:1C:AE:50:93:D5 was not advertising today; TCL Roku TV seen 2026-12-06).
+
+### Phone-side defect candidates found en route (parked)
+
+1. **bcmdhd off-channel P2P action-TX stall with an active 80 MHz station link (TESTED).** With wlan0 associated (ch108, 80 MHz), the first GO-Neg-Request TX never returned a TX status within wpa's 500 ms wait (`nl80211: Cancel TX frame wait`), and getting one ACK took ~45 s; with `nmcli device disconnect wlan0` the same TX completes in ~1 s (single-variable test, 11:16:06 attempt). Practical rule: for P2P connect attempts, drop the station link first (SSH rides RNDIS). Whether 20 MHz station width or a specific channel distance also matters — UNKNOWN.
+2. **Stale P2P group interfaces accumulate** (`p2p-wlan1-0/-1/-2` left DOWN after failed activations; `p2p_group_remove` returns FAIL, `ip link del` + `p2p_flush` cleans them). Suspected (UNPROVEN) of degrading subsequent NM scans — discovery failed for 4+ consecutive minutes until cleanup at 10:49, then worked twice.
+3. **RNDIS USB gadget dropped twice** under sustained P2P scan load (10:59, 11:24) — full USB re-enumeration gone from Windows until physical replug. New defect candidate (not yet numbered); watch recurrence.
+4. NM drops P2P peers when a scan ends (scan-scoped peer list) — combined with AEGIS's non-social listen channel this makes discovery luck-based; hunt-loop scripts with per-cycle rescans are the workaround.
+
+### Upstream patch status
+
+GString `->str` fix + boost::filesystem removal remain UNCOMMITTED upstream. The connect-validation gate is not met; recommended to still submit both (they are independently correct and validated up to group formation), noting the remaining receiver-side blocker. Patches/build recipe: bring-up host `~/husky-miracast/` (BUILD-NOTES.md, src-trees/aethercast all patches applied).

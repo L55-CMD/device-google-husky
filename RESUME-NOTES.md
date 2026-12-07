@@ -23,6 +23,12 @@ freeze has been bisected and repeatedly boot-tested.
 
 ## Immediate priorities
 
+0. Miracast: connect test executed 2026-12-07 — aethercast patches validated
+   to P2P group formation but AEGIS never answers GO Negotiation (receiver
+   side, root cause UNKNOWN). Next: submit both patches upstream anyway;
+   then receiver-side capture or alternate sink (see docs/HANDOVER-2026-12-07.md).
+   Phone-side P2P test rules (scan keepalive, station-down-before-connect,
+   stale-iface cleanup) are in BRINGUP-LOG 2026-12-07.
 1. PM_AUTOSLEEP increment (repowerd libsuspend path) — hooks do NOT run on
    autosleep; decide the approach per `husky-verify/repowerd-suspend-hooks-spec.md`
    step 4 after the logind-path validation (now complete).
