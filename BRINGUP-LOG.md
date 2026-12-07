@@ -1905,3 +1905,30 @@ gps-watch v2 logging per-sat C/N0): healthy signals (>30 dB-Hz) at used=0 →
 HAL/engine or assistance problem (then: SUPL/agnss injection path); weak
 signals → environment/assistance problem (then: A-GPS data source). The
 walk also needs confirmation the phone actually had open sky (vs window).
+
+
+## 2026-12-07 — 2026-09 kernel FLASHED + booted; container rootfs mismatch found (IN FLIGHT)
+
+Flashed `latest-test-kernel-202609-debug` (full 6-partition set, preflight PASS,
+no userdata erase, 21:13 UTC).
+
+**BOOT TEST PASSED (primary hypothesis CONFIRMED):** kernel 6.1.176-android14-11-
+g2d971a070577 boots clean - no S2MPU freeze/panic, `s2mpu device 1ee70000.s2mpu_s0_g3d
+successfully configured` in dmesg, Wi-Fi connects, lightdm active, only biometryd
+failed (known). The 13-month-newer GKI does NOT reproduce the r12-era freeze.
+
+**Follow-on defect: Android container /init SEGVs on the new kernel.**
+`lxc-start -n android` (debug log): container set up fine, `Exec'ing "/init"` ->
+init exits in <100ms with SIGSEGV. Root cause hypothesis (STRONG): the on-device
+`/userdata/android-rootfs.img` is the Dec-6 build (6.1.145-era container); the
+container rootfs must match the kernel build (vendor modules, halium overlay).
+The new release ships a new android-rootfs.img - pushing it (in flight).
+Sideroads investigated and EXONERATED: /lib/modules is empty in the super
+(image-consistent; binder is CONFIG_ANDROID_BINDER_IPC=y built-in on both
+kernels, so host-side binder never needed modules); system_dlkm.img and
+vendor_dlkm.flatten.img in both kernel.zips are structurally sound.
+If the new rootfs does NOT fix the SEGV: next probe is running the container
+/init under strace or catching the tombstone, then bisecting which kernel
+interface changed (task_struct SysVIPC ABI patch 0001 is a candidate - it
+merged as already-upstream on 2026-09; if the container bionic expects the
+padded ABI and 2026-09 changed padding, that is the smoking gun).
