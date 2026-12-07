@@ -11,7 +11,7 @@ and the ordered test queue. Use `BRINGUP.md` for build and release mechanics.
 
 ## Active branches
 
-- `device-google-husky`: cleaned normal/debug integration branch, then `main` after validation
+- `ubuntu-touch-pixel-8-pro` (formerly `device-google-husky`): public v1.0 on `main` (promoted 2026-12-07); `test-audio-restore` kept only until the `main` build is green
 - `lineage-kernel-manifest-husky`: r8 known-good kernel manifest
 - `kernel-patches-husky`: r8 known-good patch stack
 

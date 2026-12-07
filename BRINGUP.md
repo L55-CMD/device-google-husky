@@ -6,7 +6,7 @@ This guide describes the current GitHub-based normal/debug build pipeline. It re
 
 | Repository | Baseline revision |
 |---|---|
-| `device-google-husky` | tag `known-good-r8-20261120` (= `test-audio-restore`; promotion to `main` pending the manifest `main` kernel.zip, then fast-forward) |
+| `ubuntu-touch-pixel-8-pro` | `main` promoted 2026-12-07 = `v1.0` (`78d890e`); baseline tag `known-good-r8-20261120` (= former `test-audio-restore`) |
 | `lineage-kernel-manifest-husky` | `a979a7abfe8800b845d653c6abdd9fadc96a0257` (= tag `known-good-r8-20261120` = branch `main`) |
 | `kernel-patches-husky` | `22c33ed85ad235fdc2bc09d4ef1a89379f5a207f` (= tag `known-good-r8-20261120` = branches `halium-husky`/`test-audio-restore`/`main`) |
 
