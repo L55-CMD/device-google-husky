@@ -106,8 +106,8 @@ LTO_NONE fragment stays because it is part of the validated source tree.
   (auto-brightness; overlay candidate).
 - Open defects: #8 (cold-boot crash-loop, 0 repro), #12 (Wi-Fi resume trap,
   workaround validated; root cause UNKNOWN), #17 (black-screen wedge,
-  lightdm restart recovers), RNDIS link drops (long-standing, workaround:
-  replug + retry loops; see BRINGUP-LOG 2026-12-07 re-attribution).
+  lightdm restart recovers), #19 (RNDIS link drops — chronic since first
+  install; workaround: replug + retry loops, no software recovery yet).
 - Miracast: validated to P2P group formation; blocked by receiver-side
   GO-Neg non-response (AEGIS). Phone-side P2P test rules in BRINGUP-LOG
   2026-12-07.

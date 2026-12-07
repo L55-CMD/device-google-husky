@@ -1763,26 +1763,43 @@ Leading suspicion (INFERRED): symmetric driver limitation — AEGIS, with its st
 GString `->str` fix + boost::filesystem removal remain UNCOMMITTED upstream. The connect-validation gate is not met; recommended to still submit both (they are independently correct and validated up to group formation), noting the remaining receiver-side blocker. Patches/build recipe: bring-up host `~/husky-miracast/` (BUILD-NOTES.md, src-trees/aethercast all patches applied).
 
 
-## 2026-12-07 — RNDIS-drop re-attribution (RETRACTED as "new defect")
+## 2026-12-07 — Defect #19 (OPEN, longstanding): RNDIS link drops; workaround replug + retry loops
 
 The three drops logged above (10:59, 11:24, ~13:40) were initially filed as
-new defect #19. **Corrected per user: this is the long-standing RNDIS link
-drop, present since the first UT install** — documented in
-HANDOVER.md §3 ("RNDIS link drops occasionally: unplug/replug the USB cable
-fixes it", 2026-11-10/11), seen across sessions (3 drops in the 2026-11-13
-session alone), and lumped under defect #16's umbrella in
-NEXT-SESSION-NOTES ("RNDIS drops constantly (defect #16): replug fixes;
-always retry loops"). A subset of past "drops" were actually the phone's
-spontaneous reboots (defect #8 family — 2026-11-14 root-cause note in
-HANDOVER.md §10: fresh-uptime dmesg timestamps when the link returned).
+a "new defect" — corrected per user: **this has been present since the first
+UT install** and is only now getting its own number.
 
-**Standing workaround (validated all day today):** unplug/replug the USB
-cable + automatic SSH retry loops — no software-side recovery exists to date.
+**Symptom:** the phone's RNDIS/USB gadget vanishes from the Windows bring-up
+host (adapter gone from `Get-NetAdapter`, `10.15.19.82` unreachable, adb
+sees nothing). The phone itself stays healthy (screen on, UI responsive,
+Wi-Fi intact — verified on-screen mid-occurrence). Only a physical
+unplug/replug re-enumerates. Waiting does not help; no software-side
+recovery found to date.
 
-2026-12-07 addendum (kept from the retracted entry): an idle-context drop
-(~13:40, no P2P active) weakens the "P2P-load-only" theory; next time a drop
-occurs, capture `dmesg` on the phone BEFORE replug (dwc3 disconnect/gadget
-teardown?) and try a configfs/UDC rebind to test software recovery.
+**History (chronic, all bring-up):**
+- 2026-11-10/11 handover (HANDOVER.md §3): "RNDIS link drops occasionally:
+  unplug/replug the USB cable fixes it" — present from the first UT install.
+- 2026-11-13 session: 3 drops in one session.
+- 2026-11-14: a batch of "RNDIS outages" were root-caused as the phone's
+  spontaneous REBOOTS (defect #8 family — fresh-uptime dmesg timestamps);
+  the non-reboot drops continued separately and were lumped under defect
+  #16's umbrella (NEXT-SESSION-NOTES: "RNDIS drops constantly (defect #16):
+  replug fixes; always retry loops"). #16 itself (replug-time ECM
+  recomposition) is CLOSED — the plain link drop is a different mechanism.
+- 2026-12-07: 4+ occurrences across the day, including TWO in near-idle
+  context (~13:40, ~14:48-adjacent flapping) — the "P2P/USB-load-only"
+  theory is dead; it drops under load AND at idle.
+
+**Validated workaround (standing procedure):** unplug/replug + automatic
+SSH retry loops in every scripted phone interaction. Also seen: SSH
+accepting a connection then stalling mid-session while ICMP still flows
+(14:52) — sshd/usb-gadget path degrades before the link fully dies.
+
+**Next discriminating actions:** (a) `dmesg` on the phone immediately after
+a drop, BEFORE replug (dwc3 disconnect? gadget teardown? xHCI error?);
+(b) test software recovery post-drop: configfs/UDC rebind, `usb0` down/up;
+(c) correlate with host-side USB selective suspend on AEGIS; (d) consider
+sshd binding on Wi-Fi for debug images so a drop doesn't cost shell access.
 
 
 ## 2026-12-07 — Kernel refresh track opened: android14-6.1-2026-09_r10 (experiment IN FLIGHT)
