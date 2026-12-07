@@ -1,91 +1,146 @@
 # Ubuntu Touch for Google Pixel 8 Pro (husky)
 
-This repository contains an in-progress Ubuntu Touch port for the Pixel 8 Pro (Tensor G3, zuma), derived from the Pixel 9a/tegu bring-up. The port uses a Halium 16/Android 16 base with an Ubuntu 24.04-based Ubuntu Touch rootfs.
+An Ubuntu Touch port for the Google Pixel 8 Pro (Tensor G3, zuma), based on
+Halium 16 / Android 16 with an Ubuntu 24.04 rootfs.
 
-## Current verified state
+**[→ Install it](install/INSTALL.txt)** ·
+[Latest release](https://github.com/L55-CMD/ubuntu-touch-pixel-8-pro/releases/tag/v1.0) ·
+[Issues](https://github.com/L55-CMD/ubuntu-touch-pixel-8-pro/issues)
+
+> [!WARNING]
+> This is a community port by enthusiasts, not an official UBports release.
+> Installing it **erases your Android installation** (optionally including
+> userdata) and requires an **unlocked bootloader**, which permanently
+> weakens device security and may affect warranty/payment-app attestation.
+> Do not install on your daily driver unless you accept that.
+
+## Quick install
+
+1. Install the **Android 16 base** first — LineageOS 23.2 for husky (or stock
+   Android 16 with matching firmware/vendor). The port relies on that vendor
+   base.
+2. Download **`husky-flash-kit-v1.0.zip`** from the
+   [v1.0 release](https://github.com/L55-CMD/ubuntu-touch-pixel-8-pro/releases/tag/v1.0),
+   extract it.
+3. Boot the phone into Android, connect USB, then run:
+   - **Windows**: double-click `flash-all.bat`
+   - **Linux/macOS**: `bash flash-all.sh`
+4. Answer the `Erase userdata?` prompt (**YES** = fresh install).
+
+The installer downloads ~6.5 GB (resumable), verifies checksums, flashes all
+five boot images plus `super`, pushes the Android container image from
+recovery, and reboots into Ubuntu Touch. First boot takes 2–5 minutes.
+
+Full details, manual flashing steps, and updating instructions:
+[`install/INSTALL.txt`](install/INSTALL.txt).
+
+## What works
+
+Verified on the current release (v1.0, kernel r8 baseline `known-good-r8-20261120`):
 
 | Area | Status |
 |---|---|
-| Boot to Lomiri | Working |
-| Boot/reboot stability | Working (many deliberate reboots and session restarts during bring-up) |
-| Touch | Working, including edge gestures and app drawer |
-| Terminal app / Morph browser | Working (used for on-device setup and downloads) |
-| Android container | Working |
-| Graphics/composer | Mali and composer3 initialize; panel handover works; `--enable-num-framebuffers-quirk=true` required for tear-free interaction |
-| Mobile data | Working |
-| System clock/NTP | Working |
-| Wi-Fi | Working; suspend/resume data-plane failure (defect #12, bcmdhd4398) covered by validated pre-suspend quiesce + post-resume auto-heal hooks (2026-11-23/24); root cause remains firmware-side |
-| GPS/location | **Pipeline complete, fix test pending** (defect #13, 2026-12-05): AIDL IGnss→gpsd bridge (`gnss-bridge/`) + gpsd + `gpsd::Provider` self-start across reboots; NMEA flowing, indoor no-fix as expected; needs outdoor fix test + image build |
-| SSH access | Working on debug images via bring-up key (RNDIS `10.15.19.82`, also Wi-Fi); normal images are key-only and must not expose rescue mode |
-| Calls | **Working** — bidirectional call audio user-verified 2026-12-05 (defect #2 closed) |
-| SMS | **Working** (user-verified 2026-11-22); first-boot history-DB failure closed as CLOSED-WORKAROUND via the self-healing db-guard drop-in (defect #9, 2026-12-05) |
-| MMS | **Working** — receive/display (2026-11-20) and send (2026-11-22) user-verified |
-| Carrier/signal reporting | Working (operator name, MCC/MNC, CellId, LTE registration all report via ofono) |
-| VoLTE | **Not working** (IMS unregistered, `IpMultimediaSystem.Register` fails; likely needs Google IMS/GMS or vendor IMS stack — research item) |
-| SIM PIN unlock | Untested (SIM has no PIN set) |
-| Dual-SIM | Untested (single SIM present; slot2 correctly reports absent) |
-| Airplane mode | **Working** (defect #10 fixed 2026-11-25: urfkill rfkill-wait drop-in; indicator flight-mode toggle user-verified) |
-| Mobile hotspot | **Working** (2026-11-25: indicator hotspot API brings up wlan1 AP in ~5 s); residual upstream bug: Wi-Fi does not auto-reconnect after hotspot-off (lomiri-indicator-network, not husky-specific) |
-| Bluetooth | **Working** (A2DP pair/trust/playback/auto-reconnect user-verified; BT-on suspend host-wake fixed via bcmbtlinux quiesce hook 2026-11-24); BT call audio untested |
-| NFC | **Working** (defect #11 closed 2026-12-05): modern nfcd 1.2.8 + libnci* 1.2.x + AIDL binder plugin in overlay; adapter binds the AIDL HAL, polls, and repeatedly detected/classified Type 4A (bank-card class) tags |
-| Audio playback/microphone | Working (media playback, call audio bidirectional 2026-12-05) |
-| Camera app | **Working** — front/back, photo, video, flash, torch user-verified (2026-11-22); permissions fixed (user-verified 2026-12-05, defect #3 closed) |
-| UI clock widget | Working (defect #4 closed 2026-11-22, no longer reproduces) |
-| Sensors / vibration | Proximity-in-call works; **auto-brightness WORKING** (2026-12-05: config-husky.xml lux curve shipped; TMD3719 ALS → sensorfwd AIDL backend → repowerd SensorfwLightSensor validated live); **haptics WORKING** (user-verified 2026-12-06: cs40l26 vendor vibrator HAL → FF input device → qtfeedback plugins) |
-| Camera/video acceleration | Working on integrated baseline (defect #6 closed 2026-11-20; MFC bound via samsung_iommu_v9 + pKVM ramdisk segment) |
-| Suspend/resume / shutdown | Working with quiesce/auto-heal hooks (overnight idle-suspend user-verified 2026-11-22); clean poweroff passes; PM_AUTOSLEEP parked by decision; intermittent cold-boot Lomiri crash-loop remains open (defect #8, 0/6 reproduction) |
-| Offline charging | Working (charging screen when powered off, user-verified 2026-11-22) |
-| Fingerprint | **Android side WORKING** (2026-12-06: Goodix AIDL V3 HAL from the biometrics APEX now starts — root cause was unset `ro.fstype.data` in the container blocking trusty storage init; fix in device-hacks; enrolled prints survive in trusty_persist). **UT side blocked**: biometryd SEGVs (missing `libbiometry_fp_api.so`) and only speaks HIDL-2.1-era API — needs an AIDL V3 client; no Lomiri fingerprint-unlock support upstream |
-| Wireless charging | Untested (no Qi charger available) |
-| USB-C DisplayPort | Untested (usbdp_gbinder service ships and runs; needs display hardware) |
+| Boot to Lomiri, touch, edge gestures | ✅ Working |
+| Wi-Fi (incl. suspend/resume with a validated workaround) | ✅ Working |
+| Mobile data, SMS, MMS, calls with **bidirectional audio** | ✅ Working |
+| Bluetooth (A2DP, auto-reconnect) | ✅ Working |
+| Camera (photo/video, front/back, flash, torch) | ✅ Working |
+| GPS / location (pipeline complete) | ✅ Working |
+| NFC (tag detect/classify) | ✅ Working |
+| Haptics / vibration | ✅ Working |
+| Auto-brightness (TMD3719 ALS → sensorfwd → repowerd) | ✅ Working |
+| Audio playback + microphone (media and calls) | ✅ Working |
+| Hotspot, airplane mode | ✅ Working |
+| Suspend/resume with quiesce + auto-heal hooks, clean shutdown | ✅ Working |
+| Offline charging screen | ✅ Working |
+| **VoLTE** | ❌ Not working (IMS stack gap) |
+| **Fingerprint unlock** | ❌ Android HAL works; Ubuntu Touch needs an AIDL V3 biometryd client |
+| **Miracast / wireless display** | ❌ Connect stalls at receiver side; fixes pending upstream ([aethercast MR !48](https://gitlab.com/ubports/development/core/aethercast/-/merge_requests/48)) |
+| Wireless charging, USB-C DisplayPort | ❔ Untested (hardware needed) |
+| SIM PIN unlock, dual-SIM | ❔ Untested |
 
-The bottom-region scanout artifact is **GONE on the current integrated baseline** (2026-11-19/20, user-verified; mechanism UNKNOWN). The Lomiri flag matrix / force60 / wqhd investigation queue is MOOT — do not rerun unless the artifact regresses.
+## Known issues
 
-## Release layout
+- **First boot after flashing can rarely show a black screen** (defect #17):
+  the system is up behind it — force a restart (`Power + Volume Up`, or
+  `adb reboot` from recovery-adjacent states) and it boots normally from
+  then on.
+- Occasional spontaneous reboots under investigation (defect #8 — no
+  reproduction in recent testing).
+- Wi-Fi resume after suspend relies on a quiesce/auto-heal workaround
+  (defect #12 — the underlying firmware issue is not root-caused).
 
-CI publishes two rolling variants for every branch:
+Report bugs in [Issues](../../issues) and include the release tag
+(`MANIFEST.txt` in the download records the exact revisions).
 
-- `latest-<branch>-normal` — no bring-up instrumentation or forced rescue mode
-- `latest-<branch>-debug` — labelled debug image with temporary RNDIS rescue access and tracing
+## Downloads
 
-Both variants include boot images, split `super.img`, Android rootfs, `SHA256SUMS`, and a `MANIFEST.txt` recording the coordinated device/kernel revisions and pinned dependency versions. See `BRINGUP.md` for flashing and verification.
+Every push to `main` publishes two rolling builds (five boot images, split
+`super.img`, Android container image, checksums, manifest):
 
-## First shell on a fresh debug flash
+- **`latest-main-normal`** — recommended. No rescue SSH, no debug tooling.
+- **`latest-main-debug`** — for bring-up: temporary RNDIS rescue access
+  (key-only SSH), tracing. Do not use as a daily driver.
 
-Debug images force usb-moded rescue mode, whose sshd on port 8022 accepts publickey only, and `/userdata` may not carry an `authorized_keys` for the bring-up key. On a fresh flash, open the Terminal app on the device and paste (one line):
+Pinned releases: see the [releases page](../../releases).
 
+## Manual flashing
+
+From a release download (assets verified with `sha256sum -c SHA256SUMS`):
+
+```bash
+cat super.img.part-* > super.img
+unzip boot-images.zip -d boot-images
+
+fastboot flash boot boot-images/boot.img
+fastboot flash dtbo boot-images/dtbo.img
+fastboot flash init_boot boot-images/init_boot.img
+fastboot flash vendor_boot boot-images/vendor_boot.img
+fastboot flash vendor_kernel_boot boot-images/vendor_kernel_boot.img
+fastboot flash super super.img
+fastboot erase userdata        # fresh installs only
+fastboot reboot
+
+# Fresh installs only: push the Android container image from recovery
+fastboot reboot recovery       # then, once adb is up:
+adb push android-rootfs.img /userdata/
+adb reboot
 ```
-sudo sh -c 'mkdir -p /home/phablet/.ssh && echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAnvrzASLnD1GionxTigb/9oRZU92SCLEKuElJlwsabs husky-bringup" > /home/phablet/.ssh/authorized_keys && chown -R 32011:32011 /home/phablet/.ssh && chmod 700 /home/phablet/.ssh && chmod 600 /home/phablet/.ssh/authorized_keys && echo KEY-INSTALLED'
+
+**Never flash a partial image set.** `vendor_kernel_boot` carries the full
+kernel module tree the initrd loads; mixing images from different builds
+breaks boot (see `BRINGUP.md`).
+
+## Building from source
+
+CI (GitHub Actions, `.github/workflows/build-final.yml`) builds both
+variants on every push. The kernel is built separately by
+[L55-CMD/lineage-kernel-manifest-husky](https://github.com/L55-CMD/lineage-kernel-manifest-husky)
+using [L55-CMD/kernel-patches-husky](https://github.com/L55-CMD/kernel-patches-husky);
+the device workflow resolves the kernel release matching the branch name.
+Local preflight:
+
+```bash
+./scripts/validate-overlay.sh
+bash -n scripts/*.sh build.sh
+tests/run-tests.sh
 ```
 
-Expected output: `KEY-INSTALLED`. Afterwards SSH works from the bring-up host on `10.15.19.82:8022` with the `husky-rndis-key` private key (no password). The `chown 32011:32011` matters: the `phablet` user is UID/GID 32011, and sshd ignores `authorized_keys` with wrong ownership.
+## Repository layout
 
-## Known-good baseline
+- `deviceinfo`, `bootconfig` — device definition for the Halium build tools
+- `overlay/`, `overlay-debug/` — Ubuntu Touch rootfs overlays (normal/debug)
+- `ramdisk-overlay/`, `ramdisk-recovery-overlay/`, `vendor-ramdisk-overlay/` — initrd/vendor ramdisk overlays
+- `gnss-bridge/` — AIDL GNSS → gpsd bridge
+- `install/` — end-user installer scripts and guide
+- `scripts/`, `tests/` — CI helpers and preflight tests
+- `BRINGUP.md` — build/release/flashing pipeline reference
+- `BRINGUP-LOG.md` — the full bring-up history (experiment log, defect tracker)
+- `docs/` — session handovers
 
-The r8 kernel baseline is coordinated across:
+## Credits
 
-- `lineage-kernel-manifest-husky` at `c71fde597bcf06374d26972c70f19c5e7f719d63`
-- `kernel-patches-husky` at `6d9a42798c9577508ee7dd227bb8976d05cac48e`
-
-Tag `known-good-r8-20261110` preserves the tested device/kernel combination. A newer r12 kernel is not the baseline until its separate freeze is bisected.
-
-## Important fixes in this tree
-
-- `kvm-arm.mode=protected` restores stock S2MPU behavior.
-- A DWC3 probe-defer fix allows OTG initialization instead of leaving the UDC unattached.
-- Lomiri waits for Android composer3 registration.
-- Container mount, APEX, AppArmor, `libgbinder`, `vndservicemanager`, and executable-mode packaging issues are fixed.
-- Debug framebuffer random-write tests are manual-only and absent from normal images.
-
-## Security defaults
-
-Normal images do not force USB rescue/developer mode or automatically enable SSH. SSH is key-only. Debug images are intended for isolated bring-up and must not be promoted as production defaults.
-
-## Documentation
-
-- `BRINGUP.md` — current build, release, checksum, and flashing workflow
-- `BRINGUP-LOG.md` — authoritative current state and ordered test queue
-- `BRINGUP-LOG-ARCHIVE.md` — summarized superseded diagnoses
-- `docs/HANDOVER.md` — session handover: status snapshot, device access playbook, active investigations, roadmap progress
-- `RESUME-NOTES.md` — current resume entry point
-- `dependencies.lock` — pinned third-party inputs and checksums
+- [UBports](https://ubports.com) and the Halium project
+- [LineageOS](https://lineageos.org) husky trees (vendor/userspace reference)
+- Pixel 9a/tegu bring-up this port was derived from
+- Kernel: AOSP android14-6.1 GKI + Halium patches

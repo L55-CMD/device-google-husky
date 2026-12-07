@@ -1,0 +1,50 @@
+# Installing Ubuntu Touch on the Pixel 8 Pro (husky) — v1.0
+
+## What you need
+
+1. **A Pixel 8 Pro (husky)** with an **unlocked bootloader**.
+2. **The Android 16 base installed first**: LineageOS 23.2 for husky (or stock
+   Android 16 with the matching vendor/firmware). Ubuntu Touch replaces the
+   system but relies on this vendor base. If you are on older Android, update
+   or install LineageOS 23 first using their instructions.
+3. **A computer** with `adb` and `fastboot` installed (Android platform-tools)
+   and a USB cable.
+4. **~7 GB free disk space** for the download.
+
+## Install (one command)
+
+1. Download **`husky-flash-kit-v1.0.zip`** from the
+   [v1.0 release](https://github.com/L55-CMD/ubuntu-touch-pixel-8-pro/releases/tag/v1.0)
+   and extract it (or grab the three installer files from `install/` in this
+   repo).
+2. Boot the phone into its Android 16 system, connect USB, enable USB
+   debugging if asked.
+3. Run the installer:
+   - **Windows**: double-click `flash-all.bat`
+   - **Linux/macOS**: `bash flash-all.sh`
+4. Answer the `Erase userdata?` prompt — **YES** for fresh installs,
+   **NO** when updating an existing Ubuntu Touch install.
+5. Wait. The script downloads ~6.5 GB (resumable), verifies SHA-256
+   checksums, flashes the five boot images plus `super`, reboots into
+   recovery, pushes the Android container image, and reboots into
+   Ubuntu Touch.
+
+First boot takes 2–5 minutes.
+
+## Manual install (if you prefer)
+
+Same assets, by hand — see the **Flashing** section of the
+[README](https://github.com/L55-CMD/ubuntu-touch-pixel-8-pro#flashing).
+
+## After installing
+
+- Set up SIM/Wi-Fi in the Lomiri welcome screens.
+- See the README's **Current verified state** matrix for what works and the
+  **Known issues** section for current limitations (VoLTE and fingerprint
+  unlock are the notable gaps).
+
+## Updating
+
+When a new `latest-main-*` release appears: re-run the installer and answer
+**NO** to the userdata prompt. Never flash a partial image set — the five
+boot images must always come from the same build.
