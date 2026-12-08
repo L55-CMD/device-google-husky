@@ -2332,3 +2332,20 @@ NOTE: healthy-boot dmesg confirms the panel runs op_hz=120 (120 Hz active)
 
 Phone recovered via lightdm restart (backlight 1044) and is now on
 test-dt2w for gesture testing.
+
+## 2026-12-08 — DT2W round 1: mask write OK but gestures dead; root cause = driver's own suspend guard (patch 0007 in flight)
+
+test-dt2w v1 flashed: GESTURE_MODE compiled clean, gesture_mask node
+present, husky-dt2w wrote the mask (error code 00000000), daemon listening.
+But no wake/gesture on double-tap. dmesg at screen-off showed:
+  enableGesture DONE! -> "Error: Interrupt can't enable in suspend mode."
+  -> enterGestureMode ERROR 80000306 -> recovery in senseOff
+Root cause: fts_suspend() sets resume_bit=0 BEFORE fts_mode_handler()
+enters gesture mode; enterGestureMode()'s fts_enableInterrupt(true) trips
+the resume_bit guard in ftsCore.c and gesture mode aborts (bitrot from the
+GTI/touch_offload era - stock routes gestures through the offload stack,
+so this in-driver path was never exercised). Patch 0007 relaxes the guard
+with `&& !info->gesture_enabled` under GESTURE_MODE; the caller then makes
+the touch IRQ a wake source via enable_irq_wake. Kernel rebuild dispatched;
+chain will auto-build the device image. Phone stays on dt2w-v1 meanwhile
+(everything works except gesture wake).
