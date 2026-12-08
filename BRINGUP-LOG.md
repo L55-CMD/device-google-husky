@@ -2349,3 +2349,27 @@ with `&& !info->gesture_enabled` under GESTURE_MODE; the caller then makes
 the touch IRQ a wake source via enable_irq_wake. Kernel rebuild dispatched;
 chain will auto-build the device image. Phone stays on dt2w-v1 meanwhile
 (everything works except gesture wake).
+
+## 2026-12-08 — DT2W round 2: gesture mode ENTERS cleanly (0007 works) but the driver then RESETS the IC, wiping the gesture config (patch 0008 in flight)
+
+dt2w-v2 flashed: dmesg shows the full success path at screen-off —
+"enter in gesture mode !" -> "enableGesture DONE!" (no 80000306). But no
+wake/detection. Two further findings from the live session:
+1. Immediately after arming gestures the mode handler runs its
+   UNCONDITIONAL `fts_system_reset()` + `flushFIFO()` — wiping the gesture
+   configuration from the IC seconds after programming it. Patch 0008
+   breaks out of the case on successful gesture entry. (More dead-code
+   bitrot: stock never executes this path.)
+2. Deep-sleep wake is HARDWARE-ROUTED AWAY from us for now: the touch INT
+   is GPN0[0] = AOC_APM_TS1_INT_L (via the Always-on Coprocessor);
+   samsung-pinctrl: "bitmap for set_wake is not supported (gpn0)" —
+   enable_irq_wake() cannot arm it as an AP wake source. Stock wakes via
+   the AOC path. => DT2W scope for now: screen-off while the system is
+   still awake (pre-autosleep window). Deep-sleep tap-wake would need the
+   AOC route (parked, likely large).
+3. Also to verify on v3: whether anything in UT turns the display back on
+   for the KEY_WAKEUP input event while the system is awake. If not, the
+   gesture daemon will synthesize a power-key tap via uinput (the
+   known-good wake path).
+
+Kernel v3 rebuilding (0005-0008 stacked); chain auto-builds the image.
