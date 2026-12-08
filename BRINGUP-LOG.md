@@ -2051,3 +2051,36 @@ against the 2026-09 test image:
 - `chroot`: bind-mount host /dev,/proc,/sys into the android rootfs (fixes
   the 2026-12-07 chroot /dev/null artifact), run /init under `strace -f`,
   harvest the writev/write carrying the abort message + host dmesg delta.
+
+
+## 2026-12-08 — Defect #21 bisect point 1 IN FLIGHT: android14-6.1-2026-03_r26
+
+Coordination branches pushed (all named `test-kernel-202603`):
+- `kernel-patches-husky@test-kernel-202603`: r8 aosp stack (halium-husky
+  0001-0014) + the three defensive vendor-module compile fixes from
+  test-kernel-202609 (wdt VLA, MAX/MIN guards — inert if unneeded).
+  Patch applicability was verified LOCALLY before push by fetching every
+  file the stack touches at the 2026-03_r26 tag and running
+  `git apply --check`: r8 stack = 14/14 clean; 2026-09-adapted stack fails
+  (0001 sched.h context, 0008/0009/0011/0014 apparmor drift) — the apparmor
+  and KABI_USE(3) upstream drift all landed in the 2026-03→2026-09 window.
+- `lineage-kernel-manifest-husky@test-kernel-202603`: kernel/common pinned
+  to `refs/tags/android14-6.1-2026-03_r26`; everything else identical to
+  the 2026-09 manifest. Kernel CI triggered (build in progress at push time).
+- `ubuntu-touch-pixel-8-pro@test-kernel-202603`: device branch staged at
+  main tip; build-final does NOT self-trigger on branch creation (paths
+  filter + zero new commits) — dispatch manually once the
+  `test-kernel-202603` kernel release exists.
+
+Bisect logic: 2026-03 splits the working(2025-08_r8)..broken(2026-09_r10)
+range and sits between the config-change windows (SHIM still present,
+POSIX_MQUEUE added, SECURITYFS/XZ_DEC defconfig-removals not yet landed).
+- Container WORKS on 2026-03 → breakage is in 2026-03..2026-09 (ashmem-shim
+  removal window → next test 2026-06; shim becomes prime suspect).
+- Container BROKEN on 2026-03 → breakage is in 2025-08..2026-03 (next test
+  2025-12; POSIX_MQUEUE window). 
+- Either way: run `husky-verify/capture-init-abort.sh` on whichever image
+  first reproduces the failure — the 75-byte abort message outranks any
+  bisect step.
+- Freeze caveat: if 2026-03 hits the r12-era S2MPU freeze instead (early
+  boot, no storage/adb), skip to 2026-06; freeze and #21 are independent.
