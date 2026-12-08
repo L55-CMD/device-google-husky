@@ -2090,3 +2090,36 @@ Addendum (2026-12-08 12:05 UTC): both builds GREEN. Kernel release
 dispatched via API, `latest-test-kernel-202603-debug` release complete
 (5-partition boot set + 3-part super + android-rootfs.img + checksums).
 Ready to flash on next phone session; test plan per the decision tree above.
+
+## 2026-12-08 — #21 bisect point 1 RESULT: container WORKS on 2026-03 (6.1.162); window narrows to 2026-03..2026-09
+
+Flashed `latest-test-kernel-202603-debug` (full set, userdata preserved,
+super 131 s, rootfs push 10 s — cleanest flash cycle yet, no #19 stall).
+First boot ~80 s to RNDIS, no black screen (#17 did not recur).
+
+- Kernel `6.1.162-android14-11-g484a4e751ed6` boots clean; NO S2MPU
+  freeze (freeze class stays dead past 2026-03).
+- **Container UP**: `lxc-ls --active` = android, 25 android procs,
+  lomiri greeter active, Wi-Fi connected. Defect #21 does NOT reproduce.
+- `/dev/ashmem` present (10,124) — shim still in tree at this tag, as
+  predicted by the config fingerprint.
+
+CONCLUSION: breakage window is 2026-03_r26 .. 2026-09_r10. This window
+contains the MEMFD_ASHMEM_SHIM tree removal (defconfig fingerprint:
+gone by 2026-06) — prime suspect, pending point 2.
+
+### Bisect point 2 IN FLIGHT: 2026-06_r22
+- kernel-patches@test-kernel-202606 = 2026-09 stack with 0001 swapped to
+  the r8 context (the KABI_USE(3) sched.h change is itself in the
+  2026-06..2026-09 window). Applicability verified locally with a
+  corrected method (commit base files to git first; earlier mixed-result
+  test was invalidated by checkout restoring stale base files).
+  14/14 git-apply clean on the real 2026-06_r22 sources.
+- manifest@test-kernel-202606 pins the tag; kernel CI started 12:5x UTC.
+- device@test-kernel-202606 staged for dispatch after kernel release.
+- Interpretation: container BROKEN on 2026-06 → SHIM removal is the
+  smoking gun (fix: revert-shim patch in kernel-patches, or rootfs-side
+  workaround); container WORKS → final bisect inside 2026-06..2026-09
+  monthly revisions (r1..r10, 10 tags) or capture abort msg on 2026-09.
+- Phone currently RUNNING the 2026-03 debug image (usable daily state,
+  kernel 6.1.162).
