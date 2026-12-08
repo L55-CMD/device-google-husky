@@ -2403,3 +2403,11 @@ Open threads (in order):
    0008 is the right layer; no pure-userspace shortcut exists.
 
 Phone left on v3, mem_sleep restored to [deep], all-day fixes in place.
+
+Addendum (22:45): black screen recurred on v3 AFTER the manual s2idle
+suspend/resume test cycles (not a fresh boot this time): system alive,
+backlight value set (919) but DPMS Off and panel dark. lightdm restart
+recovered (709). Same signature family as #17 — the mir/hwc bind appears
+fragile across suspend/resume too, not just at boot. Strengthens the case
+for the boot/resume self-heal watchdog (fix direction a) and for capturing
+mir debug logs on the next occurrence.
