@@ -27,8 +27,10 @@ if [ -z "$node" ]; then
     exit 0
 fi
 
-# EE=01 (enable), mask byte0=0x20 (GEST_ID_DBLTAP), rest 0
-if echo "01 20 00 00 00" > "$node" 2>/dev/null; then
+# EE=01 (enable). Mask: bits 5-17 = GEST_ID_DBLTAP(5) + the letter gestures
+# (O,C,M,W,E,L,F,V,S,Z,@,...). Swipe gestures (IDs 1-4) stay OFF on purpose:
+# full-screen swipes on a sleeping screen are a pocket-wake hazard.
+if echo "01 E0 FF 03 00" > "$node" 2>/dev/null; then
     echo "husky-dt2w: enabled double-tap-to-wake via $node (mask: $(cat "$node" 2>/dev/null))"
 else
     echo "husky-dt2w: failed to write $node" >&2

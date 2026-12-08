@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+# husky-gesture-daemon - screen-off letter gestures -> app launcher (husky).
+#
+# Requires the ftm5 GESTURE_MODE kernel patch (google-modules/0005) and
+# husky-dt2w.service having enabled the gesture mask. The touchscreen then
+# reports recognized screen-off gestures as key events on its input device:
+#   double tap -> KEY_WAKEUP (handled by the system wake path, ignored here)
+#   letters    -> KEY_O/C/M/W/E/L/F/V/S/Z/@ ...
+# This daemon listens on the fts input node and launches the configured app
+# for each letter. Config: /etc/husky-gestures.conf, lines "KEY_X = <appid>"
+# (lomiri-app-launch appid) or "KEY_X = !<shell command>". '#' = comment.
+#
+# Pure stdlib (no python3-evdev on the rootfs): parses /proc/bus/input/devices
+# for the fts node and unpacks struct input_event directly.
+
+import os, re, struct, subprocess, sys, time
+
+CONF = "/etc/husky-gestures.conf"
+KEYWAKEUP = 143
+
+DEFAULTS = {
+    "KEY_O": "com.ubuntu.camera",
+    "KEY_M": "com.ubuntu.music",
+    "KEY_C": "messaging-app",
+    "KEY_E": "morph-browser",
+}
+
+# key name -> code table for the codes the fts driver can emit
+KEYCODES = {"KEY_WAKEUP": 143, "KEY_O": 24, "KEY_E": 18, "KEY_M": 50,
+            "KEY_C": 46, "KEY_W": 17, "KEY_L": 38, "KEY_F": 33,
+            "KEY_V": 47, "KEY_S": 31, "KEY_Z": 44, "KEY_G": 34,
+            "KEY_AT": 6}  # driver maps GEST_ID_AT -> KEY_WWW(150)? verify live
+KEYCODES["KEY_WWW"] = 150
+
+
+def load_conf():
+    cfg = dict(DEFAULTS)
+    try:
+        for line in open(CONF):
+            line = line.split("#", 1)[0].strip()
+            if "=" in line:
+                k, v = [x.strip() for x in line.split("=", 1)]
+                if k in KEYCODES and v:
+                    cfg[k] = v
+    except FileNotFoundError:
+        pass
+    return {KEYCODES[k]: v for k, v in cfg.items()}
+
+
+def find_fts_event():
+    # /proc/bus/input/devices blocks: find the one whose name mentions fts
+    # (the STM FingerTipS touch node) and return its /dev/input/eventN path.
+    try:
+        blocks = open("/proc/bus/input/devices").read().split("\n\n")
+    except OSError:
+        return None
+    for b in blocks:
+        m = re.search(r'N: Name="([^"]*)"', b)
+        if not m or "fts" not in m.group(1).lower():
+            continue
+        h = re.search(r"H: Handlers=.*?(event\d+)", b)
+        if h:
+            return "/dev/input/" + h.group(1)
+    return None
+
+
+def launch(action):
+    uid = subprocess.check_output(["id", "-u", "phablet"]).decode().strip()
+    env = ["env", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/%s/bus" % uid,
+           "XDG_RUNTIME_DIR=/run/user/%s" % uid, "QT_QPA_PLATFORM=wayland"]
+    if action.startswith("!"):
+        cmd = ["runuser", "-u", "phablet", "--"] + env + ["sh", "-c", action[1:]]
+    else:
+        cmd = ["runuser", "-u", "phablet", "--"] + env + ["lomiri-app-launch", action]
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    mapping = load_conf()
+    print("husky-gestures: mapping=%s" % mapping, flush=True)
+    while True:
+        node = find_fts_event()
+        if not node:
+            time.sleep(5)
+            continue
+        try:
+            fd = os.open(node, os.O_RDONLY)
+        except OSError:
+            time.sleep(5)
+            continue
+        print("husky-gestures: listening on %s" % node, flush=True)
+        try:
+            while True:
+                data = os.read(fd, 24)  # struct input_event on arm64
+                if len(data) < 24:
+                    break
+                _, _, etype, code, value = struct.unpack("llHHi", data)
+                if etype == 1 and value == 1:  # EV_KEY, press
+                    if code == KEYWAKEUP:
+                        continue  # plain double-tap wake
+                    act = mapping.get(code)
+                    if act:
+                        print("husky-gestures: code %d -> %s" % (code, act),
+                              flush=True)
+                        launch(act)
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+        time.sleep(2)  # device vanished (suspend/teardown); re-discover
+
+
+if __name__ == "__main__":
+    main()

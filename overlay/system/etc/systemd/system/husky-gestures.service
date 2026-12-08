@@ -1,0 +1,14 @@
+[Unit]
+# Screen-off letter gestures -> app launcher. Needs the ftm5 GESTURE_MODE
+# kernel patch + husky-dt2w.service (gesture mask enable). Idles harmlessly
+# (re-probing every 5 s) on kernels without the patch.
+Description=Husky screen-off gesture app launcher
+After=husky-dt2w.service
+
+[Service]
+ExecStart=/usr/libexec/lxc-android-config/husky-gesture-daemon
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
