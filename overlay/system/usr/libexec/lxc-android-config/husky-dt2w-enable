@@ -1,0 +1,36 @@
+#!/bin/sh
+# husky-dt2w-enable - enable double-tap-to-wake on the STM FingerTipS (ftm5)
+# touchscreen.
+#
+# Requires a kernel with GESTURE_MODE enabled in touch/fts/ftm5/fts.h
+# (kernel-patches google-modules/0005). Without it the gesture_mask node
+# does not exist and this script no-ops, so it is safe on stock kernels.
+#
+# Mechanism (from fts.c/ftsGesture.h): writing "01 <mask>" to the driver's
+# gesture_mask sysfs node sets gesture_enabled=1; on every screen-off the
+# driver then enters gesture mode and enable_irq_wake()s the touch IRQ.
+# A double tap (GEST_ID_DBLTAP=0x05, mask bit 5 = 0x20) is reported as
+# KEY_WAKEUP, which wakes the system; Lomiri shows the greeter on resume.
+#
+# The setting persists in the driver across screen on/off cycles, so one
+# write at boot is enough.
+
+node=""
+for i in $(seq 1 30); do
+    node=$(find /sys/devices -name gesture_mask 2>/dev/null | head -1)
+    [ -n "$node" ] && break
+    sleep 1
+done
+
+if [ -z "$node" ]; then
+    echo "husky-dt2w: gesture_mask node not found (kernel without GESTURE_MODE?) - skipping"
+    exit 0
+fi
+
+# EE=01 (enable), mask byte0=0x20 (GEST_ID_DBLTAP), rest 0
+if echo "01 20 00 00 00" > "$node" 2>/dev/null; then
+    echo "husky-dt2w: enabled double-tap-to-wake via $node (mask: $(cat "$node" 2>/dev/null))"
+else
+    echo "husky-dt2w: failed to write $node" >&2
+    exit 1
+fi

@@ -1,0 +1,12 @@
+[Unit]
+# Double-tap-to-wake enablement (ftm5 GESTURE_MODE; no-ops on kernels
+# without the gesture patch). See husky-dt2w-enable for the mechanism.
+Description=Husky double-tap-to-wake enable
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/lxc-android-config/husky-dt2w-enable
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
