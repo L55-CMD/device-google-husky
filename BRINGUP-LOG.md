@@ -1977,3 +1977,77 @@ container 149 services, display, Wi-Fi, ofono/NM/repowerd active).
 - Phone idle-suspend now drops RNDIS on a ~10-min cadence when unwakelocked
   (evening drops) - distinct from the dwc3 bounce; keep a wakelock for
   sessions, accept sleep otherwise.
+
+
+## 2026-12-08 — Defect #21 static analysis: patch 0001 EXONERATED, effective-config delta is tiny (3 real suspects)
+
+Local-only analysis (no phone needed): upstream source diff + IKCONFIG
+extraction from both kernel binaries (r8 baseline zip vs
+`test-kernel-202609` release kernel.zip).
+
+### Patch 0001 (task_struct SysVIPC KABI padding) — EXONERATED
+- Upstream `include/linux/sched.h` delta r8→2026-09_r10 is only:
+  (a) `ANDROID_KABI_RESERVE(3)` consumed for a `user_dumpable:1` bitfield
+      (uses a reserve slot exactly as designed — layout unchanged);
+  (b) an rseq `scoped_guard` refactor (cosmetic).
+- `ANDROID_KABI_RESERVE(4..8)` all intact → patch 0001's sysvsem@slot6 /
+  sysvshm@slots7+8 mapping still holds; task_struct ABI for the container
+  is IDENTICAL to the working r8 build. The "padding semantics" worry is
+  dead; drop it from the suspect list.
+
+### Effective-config delta (extracted via IKCONFIG from both Image binaries)
+Complete userspace-visible delta, r8 (6.1.145, works) → 2026-09_r10
+(6.1.176, container dies):
+- REMOVED: `CONFIG_MEMFD_ASHMEM_SHIM` — and the shim is **deleted from the
+  tree entirely** at 2026-09 (Kconfig symbol gone, not just defconfig) →
+  **no `/dev/ashmem` in the new kernel**. Cannot be re-enabled via
+  halium.config; restoring it would mean reverting the upstream removal.
+  Android 12+ bionic uses memfd natively, so init needing it is unlikely —
+  but a vendor blob using ashmem ioctls directly would now fail.
+- ADDED: `CONFIG_POSIX_MQUEUE(+_SYSCTL)`, `CONFIG_CONNECTOR` +
+  `CONFIG_PROC_EVENTS`, `CONFIG_SECURITY_SAFESETID`,
+  `CONFIG_GKI_DYNAMIC_TASK_STRUCT_SIZE` (+`ARCH_WANTS_DYNAMIC_TASK_STRUCT`,
+  `GKI_TASK_STRUCT_VENDOR_SIZE_MAX=1024`), `CONFIG_ARM64_ERRATUM_4118414`,
+  EROFS LZMA / NINTENDO_FF / XZ_DEC_MICROLZMA (irrelevant).
+- gki_defconfig-level removals that are MOOT in the effective config:
+  `SECURITYFS` (still =y, selected elsewhere) and `XZ_DEC` (re-selected by
+  our fragment's `SQUASHFS_XZ=y`). Both verified present in the 2026-09
+  binary's IKCONFIG. `CONFIG_ASHMEM=y` in both (gates nothing without the
+  shim).
+
+### Suspect ranking for #21 (updated)
+1. **A code change in the 6.1.145→6.1.176 LTS delta** (thousands of commits)
+   — the config delta is too benign to explain a <100 ms init abort.
+   Capture the 75-byte bionic abort message FIRST; it will almost certainly
+   name the failing syscall/interface and collapse the search space.
+2. **MEMFD_ASHMEM_SHIM removal** — only removed userspace-visible
+   interface in the config delta. Prediction: if the container breaks
+   exactly at tag 2026-06 (the shim-removal window), this is it.
+3. **`ARM64_ERRATUM_4118414` workaround** — new CPU erratum path active on
+   the new kernel; would more likely cause instability than a clean abort,
+   but it is the only new *behavioral* (non-additive) kernel path.
+
+### Config-fingerprint bisect table (each quarterly tag = one config hypothesis)
+| tag | works? | ASHMEM_SHIM | POSIX_MQUEUE | SECURITYFS(defcfg) | XZ_DEC(defcfg) |
+|---|---|---|---|---|---|
+| 2025-08_r8  | YES | 1 | 0 | 1 | 1 |
+| 2025-09_r37 | ?   | 1 | 0 | 1 | 1 |
+| 2025-12_r33 | ?   | 1 | 1 | 1 | 1 |
+| 2026-03_r26 | ?   | 1 | 1 | 0* | 0* |
+| 2026-06_r22 | ?   | 0 | 1 | 0* | 0* |
+| 2026-09_r10 | NO  | 0 | 1 | 0* | 0* |
+(* = moot: re-selected in effective config, verified via IKCONFIG)
+
+Bisect order if needed: 2026-03 first (splits range), then 2025-12 or
+2026-06. CAVEAT: intermediate tags may reproduce the r12-era S2MPU freeze
+(distinct signature: early-boot freeze, no storage/adb) — skip forward past
+freezing tags; freeze and #21 are independent.
+
+### Capture tooling ready
+`husky-verify/capture-init-abort.sh` — two modes, run on the phone as root
+against the 2026-09 test image:
+- `console`: restart `lxc@android` foreground with full console+DEBUG log
+  capture (init's kmsg/console output incl. bionic FATAL text).
+- `chroot`: bind-mount host /dev,/proc,/sys into the android rootfs (fixes
+  the 2026-12-07 chroot /dev/null artifact), run /init under `strace -f`,
+  harvest the writev/write carrying the abort message + host dmesg delta.
