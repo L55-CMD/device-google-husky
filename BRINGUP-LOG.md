@@ -2258,3 +2258,36 @@ Live kill test: bridge restart -> gpsd ActiveEnterTimestamp advances,
 DEVICES lists /run/husky-gnss-pty (NMEA0183, activated). validate-overlay
 PASS, 7/7 tests PASS. Same "watch item" class as #22: found on 6.1.176,
 kernel-independent, fix benefits all kernels.
+
+## 2026-12-08 — e0dab97 main image flashed: #22+#20 fixes verified IN-IMAGE; #17 did NOT reproduce (flaky, trap stays armed)
+
+Fresh flash of latest-main-debug @ e0dab97 (r8 kernel + today's fixes),
+userdata preserved. Results:
+- **#22 in-image**: rild.service "stable after 26 s", ofono active,
+  slot1+slot2 present, ZERO "binder service died" — telephony correct out
+  of the box, no manual restart. CLOSED-VALIDATED.
+- **#20 in-image**: bridge restart -> gpsd auto-bounced (ActiveEnter
+  advanced), DEVICES re-attached to /run/husky-gnss-pty. CLOSED-VALIDATED.
+- **#17**: did NOT reproduce on this fresh flash (screen came up on its
+  own). Now 2/3 fresh flashes affected. capture-17.sh stays deployed at
+  /userdata + baseline bundle in husky-verify/defect17/. The captured
+  "case1" bundle is actually a healthy reference (screen on, DPMS On,
+  backlight 709) — useful as a second healthy sample; note the earlier
+  "baseline" was captured with the screen idle-off (DPMS Off), labels
+  effectively swapped for display-state fields.
+- Oddity noted in passing: greeter showed batteryLevel 0 /
+  pending-charge transiently during boot (UPower/container race?);
+  cosmetic, watch item only.
+
+## 2026-12-08 — DT2W + touch feature pack IN FLIGHT (test-dt2w)
+
+Kernel: kernel-patches@test-dt2w = 2026-09_r10 stack + google-modules/0005
+(fts GESTURE_MODE: double-tap-to-wake KEY_WAKEUP + letter gestures) + 0006
+(CHARGER_MODE noise filtering + GRIP_MODE edge rejection). Userspace on
+main: husky-dt2w.service (gesture mask enable, swipes excluded as
+pocket-wake hazard) + husky-gesture-daemon (screen-off letters -> app
+launch, config /etc/husky-gestures.conf; O=camera M=music C=messaging
+E=browser defaults). Device branch test-dt2w staged; chain auto-dispatches
+after the kernel build. Test plan on flash: double-tap wake, draw O/M/C/E
+on sleeping screen, glove-mode sanity (already-enabled driver feature),
+grip rejection feel, charger-mode (touch while charging).
