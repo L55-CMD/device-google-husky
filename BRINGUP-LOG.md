@@ -2291,3 +2291,44 @@ E=browser defaults). Device branch test-dt2w staged; chain auto-dispatches
 after the kernel build. Test plan on flash: double-tap wake, draw O/M/C/E
 on sleeping screen, glove-mode sanity (already-enabled driver feature),
 grip rejection feel, charger-mode (touch while charging).
+
+## 2026-12-08 — #17 ROOT CAUSE NARROWED: mir/hwcomposer late-bind race; panel never initialized at boot (full forensic chain captured)
+
+#17 reproduced on the test-dt2w fresh flash; capture-17.sh case bundle taken
+BEFORE recovery, diffed against a healthy-boot reference. Evidence chain:
+1. System fully alive; lomiri/mir/repowerd all report the display ON
+   (mir: "Output 1: LVDS connected, used ... Power is on"; greeter
+   displayStatus=1 from 18:33:36, never a 0).
+2. Kernel truth: DRM DPMS Off, backlight actual_brightness=0.
+3. dmesg: the healthy boot shows panel init at ~90 s
+   (exynos_panel_commit_properties op_hz=120 + brightness ramp 41->709).
+   The black boot shows NO panel lines until 635 s — the boot-time panel
+   init NEVER RAN.
+4. Power-button presses DO reach the panel driver
+   (exynos_panel_normal_mode_work at 635 s) but without the preceding init
+   sequence the panel stays dark.
+5. Container composer3 HAL registered and alive (actively compositing,
+   histogram spam at 20 Hz) — frames flow, the panel just isn't powered.
+6. Panel itself probes fine at kernel boot (hk3 detected, 1344x2992 mode).
+
+CONCLUSION: mir's hybris-hwc late-bind to the container composer HAL fails
+SILENTLY on some boots (fresh flashes = slower container = wider race
+window, matching the ~2/3 fresh-flash hit rate; lightdm restart always
+recovers because the HAL is up by then). Also explains the 12-07 variant
+("brightness reqs flowing but black") as a different point of the same
+race.
+
+FIX DIRECTIONS (in order of preference):
+a. Self-heal watchdog (matches the project's auto-heal philosophy): a
+   boot-time oneshot/timer that checks ~3 min after boot: system up +
+   lightdm active + backlight actual_brightness==0 + DPMS off => restart
+   lightdm once. Deterministic recovery without user intervention.
+b. Root fix: find mir's hwc-bind failure path (needs mir debug logging on
+   a failing boot: MIR_SERVER_*/QT_LOGGING_RULES qtmir.debug) and gate
+   lomiri-system-compositor on actual hwc-usable state (like #22's
+   husky-wait-radio-aidl pattern but for composer3).
+NOTE: healthy-boot dmesg confirms the panel runs op_hz=120 (120 Hz active)
+— relevant for the display-mode feature exploration.
+
+Phone recovered via lightdm restart (backlight 1044) and is now on
+test-dt2w for gesture testing.
