@@ -2373,3 +2373,33 @@ wake/detection. Two further findings from the live session:
    known-good wake path).
 
 Kernel v3 rebuilding (0005-0008 stacked); chain auto-builds the image.
+
+## 2026-12-08 (late) — DT2W v3 flashed: status + open threads for next session
+
+v3 (patches 0005-0008, kernel g4bf6e2a16111) flashed. Bonus validations:
+GRIP_MODE firmware features confirmed live at boot ("Enable firmware grip
+suppression / palm rejection / coordinate filter" in dmesg); #17 skipped
+this flash.
+
+Open threads (in order):
+1. **fts PM callback did not fire on manual `systemctl suspend`** (dmesg
+   cleared before suspend; only "Resume caused by IRQ 421, ttyBCM" after).
+   In v2 the full gesture-entry sequence DID run at screen-off+autosleep
+   (repowerd path). Difference unresolved — check: sensor_sleep early-
+   return state, whether repowerd autosleep vs systemctl suspend take
+   different paths, and whether PM_AUTOSLEEP (kernel-side) is in play.
+2. **ttyBCM (modem) instant-wake** ruins suspend-based gesture testing —
+   every test suspend gets killed in seconds by modem noise. For the next
+   test round: consider masking modem wake temporarily
+   (/proc/interrupts 421 wake toggle or rfkill) to get clean windows.
+3. **Chain validity still unproven end-to-end**: needs one clean cycle of
+   suspend -> gesture entry (no reset, 0008) -> double-tap -> fts IRQ ->
+   KEY_WAKEUP -> display on. s2idle is the right test vehicle (IRQ can
+   wake), deep sleep remains AOC-blocked.
+4. If KEY_WAKEUP does not turn the display on by itself, gesture daemon
+   gains a uinput power-tap fallback (design ready).
+5. Userspace mask re-arm after driver reset was tested live on v2 and is
+   NOT sufficient (IC needs the full enterGestureMode sequence) — confirms
+   0008 is the right layer; no pure-userspace shortcut exists.
+
+Phone left on v3, mem_sleep restored to [deep], all-day fixes in place.
