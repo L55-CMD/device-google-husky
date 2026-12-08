@@ -2150,3 +2150,43 @@ latest-test-kernel-202609-debug and run husky-verify/capture-init-abort.sh
 — the 75-byte bionic abort text should name the failing interface and
 collapse the hunt. Tag bisect (09_r1 midpoint strategy) remains the
 fallback if the capture is inconclusive.
+
+## 2026-12-08 — #21 DOES NOT REPRODUCE: 2026-09 (6.1.176) healthy across 4 boots; defect reclassified as state-dependent, NOT a kernel regression
+
+Flashed `latest-test-kernel-202609-debug` a second time (same release
+assets as the failing 2026-12-07 session; clean flash cycle, super 134 s).
+Difference vs 12-07: userdata has since completed full healthy boots on
+2026-03 and 2026-06 (both containers ran Android userspace to
+boot_completed).
+
+Results on 6.1.176 (`g2d971a070577`):
+- Initial boot: container UP, boot_completed=1, bootanim stopped cleanly,
+  **149 services** (known-good count), /dev/ashmem present (confirming the
+  real CONFIG_ASHMEM driver prediction), lightdm active.
+- 3x additional cold reboots: 3/3 healthy (boot_completed=1, 25 android
+  procs each; final check 149 services again).
+- Health sweep: only failed unit = biometryd (KNOWN fingerprint gap);
+  ofono/NM/repowerd/gpsd/gnss-bridge active, pulseaudio + default sink up,
+  suspend hook stack in place, sensors present.
+
+INTERPRETATION: 4/4 green boots today vs consistent <100 ms /init aborts
+on 12-07 with the SAME kernel and SAME release assets. The 12-07 failure
+was almost certainly STATE-dependent, not a kernel regression. Candidate
+triggers for the 12-07 session (unproven, in likelihood order):
+1. userdata-side container state from the Dec-6-era main image (healed by
+   the intermediate 2026-03/2026-06 full boots, e.g. dalvik/oat or /data
+   migration), possibly compounded by
+2. the stalled super flash during that session (#19 struck fastboot
+   mid-write; a STUCK boot + force-reboot preceded the failing tests).
+The "rootfs swap didn't fix it" observation on 12-07 is consistent with
+both (state lived outside the rootfs image).
+
+CONSEQUENCE FOR THE REFRESH TRACK: defect #21 is DOWNGRADED from
+promotion-blocker to watch item. The 2026-09 kernel has now passed:
+no-freeze validation (12-07) + 4 clean boots + full service health
+(today). Remaining promotion-gate items: hardware regression matrix
+(user-in-the-loop), overnight suspend, then tag known-good-final and
+promote main. Phone STAYS on the 2026-09 debug image for burn-in.
+
+Reproduction protocol if #21 ever resurfaces: capture-init-abort.sh is
+still the tool; note exact userdata provenance in the report.
