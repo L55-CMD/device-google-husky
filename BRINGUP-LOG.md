@@ -2084,3 +2084,9 @@ POSIX_MQUEUE added, SECURITYFS/XZ_DEC defconfig-removals not yet landed).
   bisect step.
 - Freeze caveat: if 2026-03 hits the r12-era S2MPU freeze instead (early
   boot, no storage/adb), skip to 2026-06; freeze and #21 are independent.
+
+Addendum (2026-12-08 12:05 UTC): both builds GREEN. Kernel release
+`test-kernel-202603` (kernel.zip 75.5 MB) published 11:15-ish; device build
+dispatched via API, `latest-test-kernel-202603-debug` release complete
+(5-partition boot set + 3-part super + android-rootfs.img + checksums).
+Ready to flash on next phone session; test plan per the decision tree above.
