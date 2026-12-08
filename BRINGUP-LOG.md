@@ -2123,3 +2123,30 @@ gone by 2026-06) — prime suspect, pending point 2.
   monthly revisions (r1..r10, 10 tags) or capture abort msg on 2026-09.
 - Phone currently RUNNING the 2026-03 debug image (usable daily state,
   kernel 6.1.162).
+
+## 2026-12-08 — #21 bisect point 2 RESULT: container WORKS on 2026-06 (6.1.172); window = 2026-06_r22..2026-09_r10 ONLY
+
+Flashed `latest-test-kernel-202606-debug` (clean cycle again: super 130 s,
+rootfs 10 s, RNDIS ~80 s). Kernel `6.1.172-android14-11-gde5fd98f3095`.
+Container FULLY healthy: boot_completed=1, **149 services** (known-good r8
+count), Wi-Fi connected, no freeze, no #17.
+
+CRITICAL CORRECTION to the suspect list: `/dev/ashmem` EXISTS on 2026-06
+(10,124) even though MEMFD_ASHMEM_SHIM is already gone from the Kconfig at
+this tag. Reason: CONFIG_ASHMEM=y in the effective config = the REAL
+staging ashmem driver (android common kernel keeps it), which provides
+/dev/ashmem independently of the memfd shim. The 2026-09 effective config
+ALSO has CONFIG_ASHMEM=y → /dev/ashmem likely present on 2026-09 too →
+**ashmem-shim removal is DOWNGRADED from prime suspect** (bionic/vendor
+code that needs ashmem ioctls falls back to the real device node).
+
+Remaining delta 2026-06_r22 → 2026-09_r10 is small: LTS 6.1.172→6.1.176
+(4 stable releases) + the KABI_USE(3) user_dumpable change (benign by
+inspection) + shim removal (mitigated above) + monthly ASB patches.
+Untested tags in window: 2026-09_r1..r9.
+
+NEXT: stop tag-bisecting; go for the abort message. Flash
+latest-test-kernel-202609-debug and run husky-verify/capture-init-abort.sh
+— the 75-byte bionic abort text should name the failing interface and
+collapse the hunt. Tag bisect (09_r1 midpoint strategy) remains the
+fallback if the capture is inconclusive.
