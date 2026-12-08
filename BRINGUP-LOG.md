@@ -2190,3 +2190,13 @@ promote main. Phone STAYS on the 2026-09 debug image for burn-in.
 
 Reproduction protocol if #21 ever resurfaces: capture-init-abort.sh is
 still the tool; note exact userdata provenance in the report.
+
+Addendum (2026-12-08 ~15:00 UTC): defect #17 (black screen) recurred on the
+2026-09 fresh-flash boot — system fully alive behind it (panel brightness
+commands flowing, lomiri procs up, container boot_completed=1, SSH fine).
+`systemctl restart lightdm` recovered the greeter; user confirms UI fully
+functional. Consistent with #17's known pattern on r8 — NOT a new-kernel
+regression. #17 recurrence counter on fresh flashes: still ~100% of
+fresh-flash first boots; never seen on subsequent boots.
+Burn-in on 6.1.176 officially started: normal usage today + overnight
+suspend test tonight. If green: tag known-good-final, promote main.
