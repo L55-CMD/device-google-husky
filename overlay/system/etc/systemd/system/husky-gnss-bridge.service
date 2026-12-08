@@ -8,6 +8,16 @@ Requires=lxc-android-config.service
 
 [Service]
 ExecStart=/usr/libexec/husky-gnss-bridge
+# Defect #20: on every (re)start the bridge creates a fresh pts and
+# retargets /run/husky-gnss-pty, but gpsd keeps its fd on the dead pts and
+# silently reports DEVICES: [] until bounced. Bounce gpsd on every bridge
+# start; no-op at boot (gpsd not running yet - it orders After= this unit
+# and its ExecStartPre waits for the pty), corrective on mid-session
+# restarts. --no-block is REQUIRED: a blocking try-restart deadlocks
+# against gpsd's After=husky-gnss-bridge ordering (found live). (A
+# systemd.path watch cannot work either: inotify does not
+# deliver events for devpts nodes - verified live 2026-12-08.)
+ExecStartPost=/bin/systemctl try-restart --no-block gpsd.service
 Restart=on-failure
 RestartSec=5
 

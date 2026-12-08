@@ -2237,3 +2237,24 @@ husky-radio-aidl-wait.conf (TimeoutStartSec=300 + appended ExecStart).
 validate-overlay PASS, 7/7 tests PASS, live-deployed on the burn-in phone.
 NOTE: SimManager Present=false on this device — no SIM inserted; call/SMS
 regression still needs a SIM day.
+
+## 2026-12-08 — Defect #20 FIXED-IN-REPO: gpsd auto-bounces when the GNSS bridge recreates its pty
+
+Fix: `ExecStartPost=/bin/systemctl try-restart --no-block gpsd.service` on
+husky-gnss-bridge.service. Boot case is a no-op (gpsd orders After= the
+bridge and its ExecStartPre waits for the pty); mid-session bridge restarts
+now bounce gpsd onto the fresh pty automatically.
+
+Two failed approaches documented so nobody retries them:
+1. systemd.path `PathChanged=/run/husky-gnss-pty`: never fires — inotify
+   does not deliver events for devpts character nodes (verified live: pty
+   retargeted pts/1 -> pts/0, watch silent).
+2. Blocking `try-restart` in ExecStartPost: DEADLOCKS against gpsd's
+   `After=husky-gnss-bridge.service` ordering (bridge start job waits on
+   ExecStartPost, gpsd start job waits on bridge start job) until the start
+   timeout kills the bridge. `--no-block` is load-bearing.
+
+Live kill test: bridge restart -> gpsd ActiveEnterTimestamp advances,
+DEVICES lists /run/husky-gnss-pty (NMEA0183, activated). validate-overlay
+PASS, 7/7 tests PASS. Same "watch item" class as #22: found on 6.1.176,
+kernel-independent, fix benefits all kernels.
