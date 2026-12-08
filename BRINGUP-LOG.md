@@ -2200,3 +2200,40 @@ regression. #17 recurrence counter on fresh flashes: still ~100% of
 fresh-flash first boots; never seen on subsequent boots.
 Burn-in on 6.1.176 officially started: normal usage today + overnight
 suspend test tonight. If green: tag known-good-final, promote main.
+
+## 2026-12-08 — Defect #22 (NEW, FIXED-IN-REPO): ofono races the radio HAL at boot; modems missing until ofono restart
+
+Found during the 2026-09 burn-in regression sweep: ofono active but ZERO
+modems; journal full of "slotN binder service died". Root cause chain:
+- `wait-and-detect-rild` (lxc-android-config) short-circuits on SDK >= 26:
+  rild.service completes when the container answers getprop, long before
+  the AIDL IRadio HAL registers → ofono (After=rild.service) races it.
+- Kernel-independent race; present on r8 too (explains historical
+  "ofono active but telephony dead until restart" states). On 6.1.176 the
+  timing made it reproduce every boot.
+
+Fix journey (all live-tested on the phone):
+1. v1-v3: poll `lxc-attach -n android -- service check <IRadioModem/slot1>`
+   from rild.service drop-in → worked interactively, spun forever in the
+   unit: lxc-attach from a systemd context has no container PATH, bare
+   `service` exec fails rc=127. "Radio HAL takes >177 s" was an ARTIFACT
+   of this bug — the HAL actually registers in ~4-5 s.
+2. v4: absolute `/system/bin/service` → poll works (found after 4 s) but
+   exposed the next layer: the radio HAL registers EARLY then BOUNCES once
+   ~7-10 s in ("binder service died"), then re-registers stable. ofono
+   attaching pre-bounce ends with stub /slotN objects (only nemomobile
+   SimInfo, no org.ofono.Modem) and never recovers.
+3. v5 (shipped): require the service to still be present after a 20 s
+   stability window, then release ofono.
+
+Result (verified end-to-end on a fresh boot): rild.service active
+("stable after 25 s"), ofono active, slot1+slot2 with FULL interfaces,
+Modem Online=true, ZERO binder-died errors. Telephony up ~25 s after
+rild start, deterministic.
+
+Files: overlay/system/usr/libexec/lxc-android-config/husky-wait-radio-aidl
+(+exec bit), overlay/system/etc/systemd/system/rild.service.d/
+husky-radio-aidl-wait.conf (TimeoutStartSec=300 + appended ExecStart).
+validate-overlay PASS, 7/7 tests PASS, live-deployed on the burn-in phone.
+NOTE: SimManager Present=false on this device — no SIM inserted; call/SMS
+regression still needs a SIM day.

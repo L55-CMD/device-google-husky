@@ -1,0 +1,42 @@
+#!/bin/sh
+# husky-wait-radio-aidl - defect #22: block rild.service until the container's
+# AIDL IRadio HAL is actually registered.
+#
+# wait-and-detect-rild short-circuits on SDK >= 26 (legacy socket-RIL era
+# check), so rild.service completes as soon as the container answers getprop,
+# long before the radio HAL registers. ofono (After=rild.service) then races
+# the HAL, logs "slotN binder service died" and runs with zero modems until
+# restarted. Observed on the 2026-09 (6.1.176) image 2026-12-08; the race is
+# timing-dependent and exists on all kernels. Radio HAL registration observed
+# at >177 s after rild.service start on 6.1.176 (r8 registered much faster).
+#
+# Poll via lxc-attach (host root, 1 s interval - lxc-attach spawn is heavy).
+# NOTE 1: /system/bin/service must be absolute - lxc-attach from a systemd
+# unit has no container PATH, bare "service" fails rc=127 (found the hard way).
+# NOTE 2: the radio HAL registers EARLY (~4 s) then bounces once ~10 s in
+# ("binder service died"), then re-registers stable. ofono attaching before
+# the bounce ends up with stub modem objects (no org.ofono.Modem interface).
+# So: require the service to still be present after a 20 s stability window.
+# Exit 0 on success, 1 on timeout so the failure is visible in systemd.
+
+max=280       # ~280 s; must stay under the drop-in's TimeoutStartSec=300
+waited=0
+svc=android.hardware.radio.modem.IRadioModem/slot1
+
+while [ "$waited" -lt "$max" ]; do
+    if lxc-attach -n android -- /system/bin/service check "$svc" 2>/dev/null | grep -q ": found"; then
+        sleep 20
+        if lxc-attach -n android -- /system/bin/service check "$svc" 2>/dev/null | grep -q ": found"; then
+            echo "husky-wait-radio-aidl: $svc stable after $((waited + 20)) s" >&2
+            exit 0
+        fi
+        echo "husky-wait-radio-aidl: $svc bounced during stability window, re-waiting" >&2
+        waited=$((waited + 20))
+    else
+        sleep 1
+        waited=$((waited + 1))
+    fi
+done
+
+echo "husky-wait-radio-aidl: timed out after ${max} s waiting for $svc" >&2
+exit 1
